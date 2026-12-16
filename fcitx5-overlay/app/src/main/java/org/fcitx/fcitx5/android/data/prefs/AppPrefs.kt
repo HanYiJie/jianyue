@@ -158,7 +158,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
         val toolbarNumRowOnPassword =
             switch(R.string.toolbar_num_row_on_password, "toolbar_num_row_on_password", true)
-        val popupOnKeyPress = switch(R.string.popup_on_key_press, "popup_on_key_press", true)
+        // Key renamed so existing installs pick up the new default (off).
+        val popupOnKeyPress = switch(R.string.popup_on_key_press, "popup_on_key_press_v2", false)
         val keepLettersUppercase = switch(
             R.string.keep_keyboard_letters_uppercase,
             "keep_keyboard_letters_uppercase",
