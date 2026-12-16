@@ -7,7 +7,7 @@
 | 用途 | 文案 |
 |------|------|
 | 中文显示名 | **键月** |
-| 英文 / 包名 | **JianYue** / `com.jianyue.ime`（debug：`com.jianyue.ime.debug`） |
+| 英文 / 包名 | **JianYue** / `com.jianyue.ime` |
 | 完整说法（可选） | 键月输入法 |
 
 含义：夜间安静打字；「键」点明输入法，「月」对应图标新月。
