@@ -500,6 +500,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         barStateMachine.push(CandidatesUpdated, CandidateEmpty to data.candidates.isEmpty())
     }
 
+    /**
+     * Called after [HorizontalCandidateComponent] injects synthetic candidates (e.g. calculator).
+     * Runs after engine [onCandidateUpdate], so it can reopen the candidate bar when needed.
+     */
+    fun notifySyntheticCandidatePresent(present: Boolean) {
+        barStateMachine.push(CandidatesUpdated, CandidateEmpty to !present)
+    }
+
     override fun onWindowAttached(window: InputWindow) {
         when (window) {
             is InputWindow.ExtendedInputWindow<*> -> {

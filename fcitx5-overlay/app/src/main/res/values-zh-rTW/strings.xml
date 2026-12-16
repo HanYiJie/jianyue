@@ -133,6 +133,7 @@
     <string name="toolbar_show_emoji">工具列顯示：表情</string>
     <string name="toolbar_show_more">工具列顯示：更多（狀態區）</string>
     <string name="popup_on_key_press">按鍵時彈出顯示字元</string>
+    <string name="calculator_suggestion">計算器建議</string>
     <string name="disable_animation">停用動畫</string>
     <string name="import_from_file">從檔案匯入…</string>
     <string name="duplicate_builtin_theme">複製內建主題…</string>

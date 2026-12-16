@@ -133,6 +133,7 @@
     <string name="toolbar_show_emoji">Toolbar: emoji</string>
     <string name="toolbar_show_more">Toolbar: more (status area)</string>
     <string name="popup_on_key_press">Popup on key press</string>
+    <string name="calculator_suggestion">Calculator suggestion</string>
     <string name="disable_animation">Disable animation</string>
     <string name="import_from_file">Import from file…</string>
     <string name="duplicate_builtin_theme">Duplicate builtin theme…</string>
