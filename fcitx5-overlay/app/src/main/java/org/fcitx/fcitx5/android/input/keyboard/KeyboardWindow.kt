@@ -429,6 +429,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             t9DigitBuffer.clear()
             refreshT9SyllableBar()
         }
+        currentKeyboard?.onPreeditEmptyStateUpdate(empty)
     }
 
     /**

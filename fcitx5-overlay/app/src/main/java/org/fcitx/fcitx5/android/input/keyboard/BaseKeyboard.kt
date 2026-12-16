@@ -519,4 +519,9 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
+    /** Called when client/engine preedit emptiness changes. */
+    open fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        // do nothing by default
+    }
+
 }

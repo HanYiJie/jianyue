@@ -102,7 +102,7 @@ class TextKeyboard(
                 letterWithHint("L", "?"),
             ),
             listOf(
-                CapsKey(),
+                CapsSegmentKey(),
                 letterWithHint("Z", "("),
                 letterWithHint("X", ")"),
                 letterWithHint("C", "-"),
@@ -128,7 +128,7 @@ class TextKeyboard(
         )
     }
 
-    val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
+    val caps: TextKeyView by lazy { findViewById(R.id.button_caps) }
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
     val lang: TextKeyView by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
@@ -147,6 +147,13 @@ class TextKeyboard(
     /** False = English latin commit; true = 雾凇全键走引擎. */
     private fun isChineseFullMode(): Boolean =
         !AppPrefs.getInstance().internal.englishBoard.getValue()
+
+    /** True while engine/client preedit is empty. */
+    private var preeditEmpty: Boolean = true
+
+    /** 全键中文且正在拼写：Shift 键改为分词（插入 '）. */
+    private fun shouldCapsActAsSegment(): Boolean =
+        isChineseFullMode() && !preeditEmpty
 
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
@@ -210,15 +217,33 @@ class TextKeyboard(
                     }
                 }
             }
-            is KeyAction.CapsAction -> switchCapsState(action.lock)
+            is KeyAction.CapsAction -> {
+                // 拼写中短按 → 分词；长按/双击仍切 Caps（一键两用）.
+                if (shouldCapsActAsSegment() && !action.lock) {
+                    transformed = KeyAction.FcitxKeyAction("'")
+                } else {
+                    switchCapsState(action.lock)
+                }
+            }
             else -> {}
         }
         super.onAction(transformed, source)
     }
 
+    override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        if (preeditEmpty == empty) return
+        preeditEmpty = empty
+        if (shouldCapsActAsSegment() && capsState != CapsState.None) {
+            capsState = CapsState.None
+            updateAlphabetKeys()
+        }
+        updateCapsButtonAppearance()
+    }
+
     override fun onAttach() {
         capsState = CapsState.None
-        updateCapsButtonIcon()
+        preeditEmpty = true
+        updateCapsButtonAppearance()
         updateAlphabetKeys()
         // 字母居中，数字/符号在上方
         forceTopLeftHints()
@@ -252,6 +277,7 @@ class TextKeyboard(
         updateLangSwitch(chineseActive = chinese)
         val engineLabel = ime.subMode.label.ifEmpty { ime.subMode.name }
         applyFullKeySpaceLabel(chinese = chinese, imeLabel = engineLabel)
+        updateCapsButtonAppearance()
     }
 
     /**
@@ -297,6 +323,7 @@ class TextKeyboard(
     fun updateLangSwitch(chineseActive: Boolean) {
         if (!::langSwitchGlyph.isInitialized) return
         langSwitchGlyph.setChineseActive(chineseActive)
+        updateCapsButtonAppearance()
     }
 
     private fun transformPopupPreview(c: String): String {
@@ -345,20 +372,22 @@ class TextKeyboard(
                     else -> CapsState.None
                 }
             }
-        updateCapsButtonIcon()
+        updateCapsButtonAppearance()
         updateAlphabetKeys()
     }
 
-    private fun updateCapsButtonIcon() {
-        caps.img.apply {
-            setImageResource(
-                when (capsState) {
-                    CapsState.None -> R.drawable.ic_capslock_none
-                    CapsState.Once -> R.drawable.ic_capslock_once
-                    CapsState.Lock -> R.drawable.ic_capslock_lock
-                }
-            )
+    private fun updateCapsButtonAppearance() {
+        val segment = shouldCapsActAsSegment()
+        caps.mainText.text = when {
+            segment -> "分词"
+            capsState == CapsState.Lock -> "⇪"
+            capsState == CapsState.Once -> "⇧·"
+            else -> "⇧"
         }
+        caps.mainText.setTextSize(
+            android.util.TypedValue.COMPLEX_UNIT_DIP,
+            if (segment) 15f else 18f,
+        )
     }
 
     private fun updateLangSwitchKey(visible: Boolean) {
@@ -377,6 +406,7 @@ class TextKeyboard(
 
     private fun updatePunctuationKeys() {
         textKeys.forEach {
+            if (it.id == R.id.button_caps) return@forEach
             if (it is AltTextKeyView) {
                 it.def as KeyDef.Appearance.AltText
                 it.altText.text = transformPunctuation(it.def.altText)
@@ -427,6 +457,23 @@ class TextKeyboard(
         )
     }
 }
+
+/** 全键 Shift：空闲时大小写；拼写中短按分词（'），长按仍切 Caps. */
+private class CapsSegmentKey : KeyDef(
+    Appearance.Text(
+        displayText = "⇧",
+        textSize = 18f,
+        textStyle = Typeface.BOLD,
+        percentWidth = 0.15f,
+        variant = Variant.Alternative,
+        viewId = R.id.button_caps,
+    ),
+    setOf(
+        Behavior.Press(KeyAction.CapsAction(false)),
+        Behavior.LongPress(KeyAction.CapsAction(true)),
+        Behavior.DoubleTap(KeyAction.CapsAction(true)),
+    ),
+)
 
 class WeChatSpaceKey : KeyDef(
     Appearance.AltText(
