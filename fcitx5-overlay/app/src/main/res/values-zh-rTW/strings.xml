@@ -215,6 +215,10 @@
     <string name="layout_switch_to_qwerty">全</string>
     <string name="layout_switch_to_t9_desc">切換到九鍵佈局</string>
     <string name="layout_switch_to_qwerty_desc">切換到全鍵盤佈局</string>
+    <string name="layout_picker_title">選擇輸入方式</string>
+    <string name="layout_picker_cang_t9">倉·九宮格</string>
+    <string name="layout_picker_full_key">全鍵（霧凇拼音）</string>
+    <string name="layout_picker_desc">選擇中文輸入佈局</string>
     <string name="show_lang_switch_key">顯示語言切換鍵</string>
     <string name="horizontal_candidate_style">橫向候選詞樣式</string>
     <string name="horizontal_candidate_never_fill">從不填充寬度</string>

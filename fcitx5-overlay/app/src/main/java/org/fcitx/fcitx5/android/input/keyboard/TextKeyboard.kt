@@ -12,6 +12,7 @@ import android.view.View
 import androidx.annotation.Keep
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.allViews
+import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.InputMethodEntry
@@ -26,6 +27,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupAction
+import org.fcitx.fcitx5.android.input.popup.PopupPreset
 import org.fcitx.fcitx5.android.utils.alpha
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.bottomOfParent
@@ -36,7 +38,7 @@ import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
 
 /**
- * WeChat-style English 26-key: corner hints top-left, bottom 符号·123·,·空格·.·中英·前往.
+ * WeChat-style 26-key: 全键中文（雾凇）或英文直出；底栏 符号·123·,·空格·.·中英·前往.
  */
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
@@ -49,39 +51,65 @@ class TextKeyboard(
     companion object {
         const val Name = "Text"
 
+        /**
+         * 长按：默认选中键面角标符号；同时带上字母衍生（ê/ß 等）与符号变体，供手动选.
+         */
+        private fun letterWithHint(ch: String, hint: String): AlphabetKey {
+            val lower = ch.lowercase()
+            val letterPreset = PopupPreset[lower] ?: PopupPreset[ch] ?: emptyArray()
+            val hintRelated = PopupPreset[hint].orEmpty()
+            val items = linkedSetOf(hint)
+            // 字母 Preset 里的字母/变音（跳过旧的默认标点，避免和键面角标冲突）
+            for (x in letterPreset) {
+                if (x == hint) continue
+                if (x.any { it.isLetter() }) items.add(x)
+            }
+            for (x in hintRelated) {
+                if (x != hint) items.add(x)
+            }
+            return AlphabetKey(
+                ch,
+                hint,
+                popup = arrayOf(
+                    KeyDef.Popup.AltPreview(ch, hint),
+                    KeyDef.Popup.Keyboard.Explicit(items.toTypedArray()),
+                ),
+            )
+        }
+
         val Layout: List<List<KeyDef>> = listOf(
             listOf(
-                AlphabetKey("Q", "1"),
-                AlphabetKey("W", "2"),
-                AlphabetKey("E", "3"),
-                AlphabetKey("R", "4"),
-                AlphabetKey("T", "5"),
-                AlphabetKey("Y", "6"),
-                AlphabetKey("U", "7"),
-                AlphabetKey("I", "8"),
-                AlphabetKey("O", "9"),
-                AlphabetKey("P", "0"),
+                letterWithHint("Q", "1"),
+                letterWithHint("W", "2"),
+                letterWithHint("E", "3"),
+                letterWithHint("R", "4"),
+                letterWithHint("T", "5"),
+                letterWithHint("Y", "6"),
+                letterWithHint("U", "7"),
+                letterWithHint("I", "8"),
+                letterWithHint("O", "9"),
+                letterWithHint("P", "0"),
             ),
             listOf(
-                AlphabetKey("A", "~"),
-                AlphabetKey("S", "!"),
-                AlphabetKey("D", "@"),
-                AlphabetKey("F", "#"),
-                AlphabetKey("G", "%"),
-                AlphabetKey("H", "'"),
-                AlphabetKey("J", "&"),
-                AlphabetKey("K", "*"),
-                AlphabetKey("L", "?"),
+                letterWithHint("A", "~"),
+                letterWithHint("S", "!"),
+                letterWithHint("D", "@"),
+                letterWithHint("F", "#"),
+                letterWithHint("G", "%"),
+                letterWithHint("H", "'"),
+                letterWithHint("J", "&"),
+                letterWithHint("K", "*"),
+                letterWithHint("L", "?"),
             ),
             listOf(
                 CapsKey(),
-                AlphabetKey("Z", "("),
-                AlphabetKey("X", ")"),
-                AlphabetKey("C", "-"),
-                AlphabetKey("V", "_"),
-                AlphabetKey("B", ":"),
-                AlphabetKey("N", ";"),
-                AlphabetKey("M", "/"),
+                letterWithHint("Z", "("),
+                letterWithHint("X", ")"),
+                letterWithHint("C", "-"),
+                letterWithHint("V", "_"),
+                letterWithHint("B", ":"),
+                letterWithHint("N", ";"),
+                letterWithHint("M", "/"),
                 BackspaceKey(),
             ),
             listOf(
@@ -115,6 +143,10 @@ class TextKeyboard(
 
     private val keepLettersUppercase by AppPrefs.getInstance().keyboard.keepLettersUppercase
     private lateinit var langSwitchGlyph: T9LangSwitchView
+
+    /** False = English latin commit; true = 雾凇全键走引擎. */
+    private fun isChineseFullMode(): Boolean =
+        !AppPrefs.getInstance().internal.englishBoard.getValue()
 
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
@@ -151,8 +183,8 @@ class TextKeyboard(
                         CapsState.None -> raw.lowercase()
                         CapsState.Once, CapsState.Lock -> raw.uppercase()
                     }
-                    // 英文 26 键：拉丁字母直接上屏，绝不走雾凇全拼（避免「切英文仍是中文」）.
-                    if (text.length == 1 && text[0].isLetter()) {
+                    // 英文：字母直出；全键中文：走雾凇拼音引擎.
+                    if (!isChineseFullMode() && text.length == 1 && text[0].isLetter()) {
                         transformed = KeyAction.CommitAction(text)
                         if (caps == CapsState.Once) switchCapsState()
                     } else {
@@ -188,8 +220,11 @@ class TextKeyboard(
         capsState = CapsState.None
         updateCapsButtonIcon()
         updateAlphabetKeys()
-        // English 26-key →「英」active on the switch glyph.
-        updateLangSwitch(chineseActive = false)
+        // 字母居中，数字/符号在上方
+        forceTopLeftHints()
+        val chinese = isChineseFullMode()
+        updateLangSwitch(chineseActive = chinese)
+        applyFullKeySpaceLabel(chinese = chinese, imeLabel = null)
     }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
@@ -209,13 +244,54 @@ class TextKeyboard(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        // Show current RIME scheme on space (same as T9 / 符号 / 表情).
-        super.onInputMethodUpdate(ime)
+        // 不用 super：引擎若仍挂着仓·九宫格，空格会误显示「仓」.
         if (capsState != CapsState.None) {
             switchCapsState()
         }
-        // English 26-key board:「英」is the active (top-left) glyph.
-        updateLangSwitch(chineseActive = false)
+        val chinese = isChineseFullMode()
+        updateLangSwitch(chineseActive = chinese)
+        val engineLabel = ime.subMode.label.ifEmpty { ime.subMode.name }
+        applyFullKeySpaceLabel(chinese = chinese, imeLabel = engineLabel)
+    }
+
+    /**
+     * 全键空格：中文固定「雾凇拼音」（引擎标签若已是雾凇/全拼则沿用）；英文显示「English」.
+     */
+    private fun applyFullKeySpaceLabel(chinese: Boolean, imeLabel: String?) {
+        val space = findViewById<TextKeyView?>(R.id.button_space) ?: return
+        val label = if (chinese) {
+            val raw = imeLabel.orEmpty()
+            when {
+                raw.contains("雾凇") -> raw
+                raw.contains("全拼") || (raw.contains("拼音") && !raw.contains("九宫") && !raw.contains("仓")) ->
+                    raw
+                else -> "雾凇拼音"
+            }
+        } else {
+            "English"
+        }
+        centerSpaceLabel(space)
+        space.mainText.text = label
+    }
+
+    /** 空格方案名水平+垂直居中（雾凇拼音 / English）. */
+    private fun centerSpaceLabel(space: TextKeyView) {
+        space.mainText.gravity = Gravity.CENTER
+        space.mainText.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        space.mainText.setTextColor(theme.altKeyTextColor.alpha(0.85f))
+        space.mainText.setCompoundDrawables(null, null, null, null)
+        space.mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            topMargin = 0
+            bottomMargin = 0
+            leftMargin = 0
+            rightMargin = 0
+            topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            leftToLeft = ConstraintLayout.LayoutParams.PARENT_ID
+            rightToRight = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToTop = ConstraintLayout.LayoutParams.UNSET
+        }
+        (space as? AltTextKeyView)?.altText?.visibility = View.GONE
     }
 
     fun updateLangSwitch(chineseActive: Boolean) {
@@ -234,16 +310,21 @@ class TextKeyboard(
             is PopupAction.PreviewAction -> action.copy(content = transformPopupPreview(action.content))
             is PopupAction.PreviewUpdateAction -> action.copy(content = transformPopupPreview(action.content))
             is PopupAction.ShowKeyboardAction -> {
-                when (action.keyboard) {
+                when (val kb = action.keyboard) {
                     is KeyDef.Popup.Keyboard.Preset -> {
-                        val label = action.keyboard.label
+                        val label = kb.label
                         if (label.length == 1 && label[0].isLetter())
                             action.copy(
-                                keyboard = action.keyboard.copy(label = transformAlphabet(label))
+                                keyboard = kb.copy(label = transformAlphabet(label))
                             )
                         else action
                     }
-                    is KeyDef.Popup.Keyboard.Explicit -> action
+                    // 角标可能已中文化（。！等），弹出项同步 transform
+                    is KeyDef.Popup.Keyboard.Explicit -> action.copy(
+                        keyboard = KeyDef.Popup.Keyboard.Explicit(
+                            Array(kb.items.size) { transformPunctuation(kb.items[it]) }
+                        )
+                    )
                 }
             }
             else -> action
@@ -312,17 +393,16 @@ class TextKeyboard(
     private fun forceTopLeftHints() {
         keyRows.forEach { row ->
             for (i in 0 until row.childCount) {
-                (row.getChildAt(i) as? AltTextKeyView)?.forceTopLeftAltText()
+                val key = row.getChildAt(i) as? AltTextKeyView ?: continue
+                // 空格单独居中方案名，不套字母键角标布局
+                if (key.id == R.id.button_space) continue
+                key.forceTopLeftAltText()
             }
         }
     }
 
     private fun setupSpaceMic() {
-        val sv = space as? AltTextKeyView ?: return
-        sv.forceTopRightAltText()
-        sv.mainText.gravity = Gravity.CENTER
-        sv.mainText.setTextColor(theme.altKeyTextColor.alpha(0.85f))
-        sv.mainText.setCompoundDrawables(null, null, null, null)
+        centerSpaceLabel(space)
     }
 
     private fun setupLangSwitchAppearance() {

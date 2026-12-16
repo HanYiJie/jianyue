@@ -96,8 +96,8 @@ object T9SyllableIndex {
      * Narrow [digits] to the active first-syllable window so a long run like
      * `93663` still offers wen/zen/ye/ze instead of every prefix of the whole string.
      *
-     * - 首键字母始终列出（6→m/n/o；避免只有音节 o 时丢掉 m/n）
-     * - 已有完整音节前缀时再附同码音节（54→ji/li；2→a 等）
+     * - 已有完整音节前缀时列同码音节（54→ji/li），再附首键字母（6→m/n/o）
+     * - 整体按音素多少降序（jian → ji → j）
      * - 不预支未按键上的补全（54 不出 jia）
      */
     fun matchActiveSegment(digits: String, limit: Int = 16): List<String> {
@@ -113,8 +113,8 @@ object T9SyllableIndex {
             return letters.take(limit)
         }
         val syl = match(digits.take(best), limit)
-        // 字母在前；o/a/e 等既是字母又是音节时去重
-        return (letters + syl).distinct().take(limit)
+        // 音节（多）在前、单字母（少）在后；o/a/e 等去重
+        return (syl + letters).distinct().take(limit)
     }
 
     /**
@@ -141,7 +141,7 @@ object T9SyllableIndex {
         }
         hits.sortWith(
             compareBy<Hit> { it.rank }
-                .thenBy { it.enc.length }
+                .thenByDescending { it.enc.length }
                 .thenBy { it.syllable }
         )
         return hits.asSequence().map { it.syllable }.distinct().take(limit).toList()

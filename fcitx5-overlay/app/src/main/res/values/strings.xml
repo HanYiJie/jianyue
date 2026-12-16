@@ -215,6 +215,10 @@
     <string name="layout_switch_to_qwerty">全</string>
     <string name="layout_switch_to_t9_desc">Switch to T9 (9-key) layout</string>
     <string name="layout_switch_to_qwerty_desc">Switch to QWERTY layout</string>
+    <string name="layout_picker_title">Choose input layout</string>
+    <string name="layout_picker_cang_t9">Cang · T9</string>
+    <string name="layout_picker_full_key">Full key (Pinyin)</string>
+    <string name="layout_picker_desc">Choose Chinese input layout</string>
     <string name="show_lang_switch_key">Show language switch key</string>
     <string name="horizontal_candidate_style">Horizontal candidate style</string>
     <string name="horizontal_candidate_never_fill">Never fill width</string>

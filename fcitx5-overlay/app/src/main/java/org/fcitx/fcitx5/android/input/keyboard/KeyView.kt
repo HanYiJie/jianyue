@@ -281,6 +281,11 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
 @SuppressLint("ViewConstructor")
 class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText) :
     TextKeyView(ctx, theme, def) {
+    /** When set, ignore punctuation-position prefs (九键：字母居中、数字右上角标). */
+    private var lockedCornerHint: CornerHint = CornerHint.None
+
+    private enum class CornerHint { None, TopRight, TopLeft }
+
     val altText = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -304,48 +309,86 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         applyLayout(resources.configuration.orientation)
     }
 
-    /** Used by T9 letter-first keys so digit hints stay top-right regardless of prefs. */
-    fun forceTopRightAltText() = applyTopRightAltTextPosition()
+    /** 九键：ABC/分词居中，数字右上角标. */
+    fun forceTopRightAltText() {
+        lockedCornerHint = CornerHint.TopRight
+        applyTopRightAltTextPosition()
+    }
 
-    /** WeChat English 26-key: number/symbol hints sit top-left. */
-    fun forceTopLeftAltText() = applyTopLeftAltTextPosition()
+    /** 26 键：字母居中，数字/符号在上方. */
+    fun forceTopLeftAltText() {
+        lockedCornerHint = CornerHint.TopLeft
+        applyTopAboveAltTextPosition()
+    }
 
-    private fun applyTopLeftAltTextPosition() {
+    /**
+     * 键面背景本身有 hMargin/vMargin 内缩；给内容再加一点 padding，
+     * 避免字母/角标画到圆角框外面.
+     */
+    private fun insetContentInsideKeyBox() {
+        val padH = hMargin + dp(4)
+        val padV = vMargin + dp(4)
+        appearanceView.setPadding(padH, padV, padH, padV)
+        // clip children to rounded key area (padding box)
+        appearanceView.clipToPadding = true
+        appearanceView.clipChildren = true
+    }
+
+    private fun centerMainLabel() {
+        insetContentInsideKeyBox()
+        mainText.gravity = android.view.Gravity.CENTER
+        mainText.textAlignment = View.TEXT_ALIGNMENT_CENTER
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            width = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            height = ConstraintLayout.LayoutParams.WRAP_CONTENT
             topMargin = 0
+            bottomMargin = 0
+            leftMargin = 0
+            rightMargin = 0
             bottomToTop = unset
             topToTop = parentId
             bottomToBottom = parentId
             leftToLeft = parentId
             rightToRight = parentId
         }
-        altText.visibility = View.VISIBLE
-        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            bottomToBottom = unset; bottomMargin = 0
-            rightToRight = unset; rightMargin = 0
-            topToTop = parentId; topMargin = vMargin
-            leftToLeft = parentId; leftMargin = hMargin + dp(3)
-        }
     }
 
-    private fun applyTopRightAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topMargin = 0
-            bottomToTop = unset
-            // set
-            topToTop = parentId
-            bottomToBottom = parentId
-        }
+    /** 26 键：字母居中；数字/符号贴顶部居中（落在键框内）. */
+    private fun applyTopAboveAltTextPosition() {
+        centerMainLabel()
         altText.visibility = View.VISIBLE
+        altText.gravity = android.view.Gravity.CENTER
+        altText.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        altText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.5f)
         altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
+            width = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            height = ConstraintLayout.LayoutParams.WRAP_CONTENT
             bottomToBottom = unset; bottomMargin = 0
-            // set
-            topToTop = parentId; topMargin = vMargin
-            leftToLeft = unset
-            rightToRight = parentId; rightMargin = hMargin + dp(4)
+            leftMargin = 0; rightMargin = 0
+            topToTop = parentId; topMargin = 0
+            leftToLeft = parentId
+            rightToRight = parentId
         }
+        altText.bringToFront()
+        altText.elevation = dp(2).toFloat()
+    }
+
+    /** 九键：主文字居中；数字右上角标（落在键框内）. */
+    private fun applyTopRightAltTextPosition() {
+        centerMainLabel()
+        altText.visibility = View.VISIBLE
+        altText.gravity = android.view.Gravity.CENTER
+        altText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.5f)
+        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            width = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            height = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            bottomToBottom = unset; bottomMargin = 0
+            leftToLeft = unset; leftMargin = 0
+            topToTop = parentId; topMargin = 0
+            rightToRight = parentId; rightMargin = 0
+        }
+        altText.bringToFront()
+        altText.elevation = dp(2).toFloat()
     }
 
     private fun applyBottomAltTextPosition() {
@@ -381,6 +424,17 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
     }
 
     private fun applyLayout(orientation: Int) {
+        when (lockedCornerHint) {
+            CornerHint.TopRight -> {
+                applyTopRightAltTextPosition()
+                return
+            }
+            CornerHint.TopLeft -> {
+                applyTopAboveAltTextPosition()
+                return
+            }
+            CornerHint.None -> Unit
+        }
         when (ThemeManager.prefs.punctuationPosition.getValue()) {
             PunctuationPosition.Bottom -> when (orientation) {
                 Configuration.ORIENTATION_LANDSCAPE -> applyTopRightAltTextPosition()
@@ -392,6 +446,10 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        if (lockedCornerHint != CornerHint.None) {
+            applyLayout(newConfig.orientation)
+            return
+        }
         if (ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.TopRight) {
             return
         }

@@ -118,36 +118,49 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     /**
-     * WeChat-style: Chinese T9 ↔ English QWERTY.
-     * Soft-swap visibility only — never removeAllViews / forceShowSelf (收起再弹出).
+     * 中英键：九键/全键中文 → 英文 26 键；英文 → 回到上次中文布局。
+     * Soft-swap visibility only — never removeAllViews / forceShowSelf.
      */
     private fun toggleChineseEnglishBoard() {
-        val toEnglish = currentKeyboardName == T9Keyboard.Name
-        AppPrefs.getInstance().keyboard.preferT9Keyboard.setValue(!toEnglish)
-        val target = if (toEnglish) TextKeyboard.Name else T9Keyboard.Name
+        val prefs = AppPrefs.getInstance()
+        val onEnglish = prefs.internal.englishBoard.getValue()
         t9DigitBuffer.clear()
-        switchLayout(target, remember = false)
-        // Clear composition only; do not activateIme / forceShowSelf.
-        if (toEnglish) {
+        if (onEnglish) {
+            // 英 → 中：恢复仓九宫格或全键
+            prefs.internal.englishBoard.setValue(false)
+            val toT9 = prefs.keyboard.preferT9Keyboard.getValue()
+            switchLayout(if (toT9) T9Keyboard.Name else TextKeyboard.Name, remember = false)
+        } else {
+            // 中（九键或全键）→ 英
+            prefs.internal.englishBoard.setValue(true)
+            switchLayout(TextKeyboard.Name, remember = false)
             service.postFcitxJob { reset() }
         }
     }
 
+    /** Toolbar 弹框：选仓·九宫格或全键（退出英文）. */
+    fun applyChineseInputLayout(t9: Boolean) {
+        val prefs = AppPrefs.getInstance()
+        prefs.keyboard.preferT9Keyboard.setValue(t9)
+        prefs.internal.englishBoard.setValue(false)
+        t9DigitBuffer.clear()
+        switchLayout(if (t9) T9Keyboard.Name else TextKeyboard.Name, remember = false)
+    }
+
+    private fun Action.flattenActions(): Sequence<Action> = sequence {
+        yield(this@flattenActions)
+        menu?.forEach { child -> yieldAll(child.flattenActions()) }
+    }
+
     /**
      * 九键始终挂中州韵「仓·九宫格」：退出英文/ASCII，必要时从状态区点选仓方案。
-     * 英文走 26 键直出，不再占用九键方案位。
      */
     private fun ensureCangT9Engine() {
         service.postFcitxJob {
             if (inputMethodEntryCached.uniqueName != "rime") {
                 activateIme("rime")
             }
-            fun Action.flatten(): Sequence<Action> = sequence {
-                yield(this@flatten)
-                menu?.forEach { child -> yieldAll(child.flatten()) }
-            }
-            val actions = statusArea().asSequence().flatMap { it.flatten() }.toList()
-            // 若当前在 RIME 英文/拉丁态，点一次切回中文
+            val actions = statusArea().asSequence().flatMap { it.flattenActions() }.toList()
             actions.firstOrNull { a ->
                 a.icon.contains("latin", ignoreCase = true) &&
                     !a.icon.contains("inactive", ignoreCase = true)
@@ -163,22 +176,59 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                         a.name.equals("t9", ignoreCase = true) ||
                         a.longText.contains("仓")
                 }?.let { activateAction(it.id) }
-                // Only reset when we actually switched onto 仓·九宫格.
                 reset()
             }
         }
     }
 
-    /** T9 → 仓·九宫格；英文 26 键直出，仍挂 rime 引擎。 */
-    private fun ensureEngineForLayout(target: String) {
-        if (target == T9Keyboard.Name) {
-            ensureCangT9Engine()
-            return
-        }
+    /** 全键挂「雾凇拼音」方案（离开仓·九宫格）. */
+    private fun ensureFullPinyinEngine() {
         service.postFcitxJob {
             if (inputMethodEntryCached.uniqueName != "rime") {
                 activateIme("rime")
+            }
+            val actions = statusArea().asSequence().flatMap { it.flattenActions() }.toList()
+            actions.firstOrNull { a ->
+                a.icon.contains("latin", ignoreCase = true) &&
+                    !a.icon.contains("inactive", ignoreCase = true)
+            }?.let { activateAction(it.id) }
+            val ime = currentIme()
+            val name = ime.subMode.name
+            val label = ime.subMode.label
+            val onCang = name.contains("t9", ignoreCase = true) ||
+                label.contains("仓") ||
+                label.contains("九宫")
+            val onFull = name.contains("rime_ice", ignoreCase = true) ||
+                label.contains("雾凇") ||
+                (label.contains("拼音") && !onCang)
+            if (!onFull) {
+                val target = actions.firstOrNull { a ->
+                    a.name.equals("rime_ice", ignoreCase = true) ||
+                        a.shortText.contains("雾凇") ||
+                        a.longText.contains("雾凇")
+                } ?: actions.firstOrNull { a ->
+                    (a.shortText.contains("拼音") || a.longText.contains("拼音")) &&
+                        !a.shortText.contains("九宫") &&
+                        !a.shortText.contains("仓") &&
+                        !a.name.equals("t9", ignoreCase = true)
+                }
+                target?.let { activateAction(it.id) }
                 reset()
+            }
+        }
+    }
+
+    /** T9 → 仓·九宫格；全键 → 雾凇；英文 26 键直出。 */
+    private fun ensureEngineForLayout(target: String) {
+        val english = AppPrefs.getInstance().internal.englishBoard.getValue()
+        when {
+            target == T9Keyboard.Name -> ensureCangT9Engine()
+            target == TextKeyboard.Name && !english -> ensureFullPinyinEngine()
+            else -> service.postFcitxJob {
+                if (inputMethodEntryCached.uniqueName != "rime") {
+                    activateIme("rime")
+                    reset()
+                }
             }
         }
     }
@@ -194,9 +244,17 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         // Pre-create T9 + Text so EN↔CN only toggles visibility (no IME height blink).
         ensureT9Host()
         ensureTextHost()
-        val preferT9 = AppPrefs.getInstance().keyboard.preferT9Keyboard.getValue()
-        showLayout(if (preferT9) T9Keyboard.Name else TextKeyboard.Name)
+        showLayout(resolvePrimaryLayoutName())
         return keyboardView
+    }
+
+    private fun resolvePrimaryLayoutName(): String {
+        val prefs = AppPrefs.getInstance()
+        return when {
+            prefs.internal.englishBoard.getValue() -> TextKeyboard.Name
+            prefs.keyboard.preferT9Keyboard.getValue() -> T9Keyboard.Name
+            else -> TextKeyboard.Name
+        }
     }
 
     private fun detachListenersOnly() {
@@ -320,7 +378,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 if (remember && target != TextKeyboard.Name && target != T9Keyboard.Name) {
                     lastSymbolType = target
                 }
-                if (target == currentKeyboardName) return@execute
+                if (target == currentKeyboardName) {
+                    // Same board (e.g. 全键中文 ↔ 英文 26) still needs engine/mode refresh.
+                    ensureEngineForLayout(target)
+                    currentKeyboard?.let { kb ->
+                        kb.onAttach()
+                        kb.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+                    }
+                    if (windowManager.isAttached(this)) {
+                        notifyBarLayoutChanged()
+                    }
+                    return@execute
+                }
                 showLayout(target)
                 if (windowManager.isAttached(this)) {
                     notifyBarLayoutChanged()
@@ -335,11 +404,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
-        val preferT9 = AppPrefs.getInstance().keyboard.preferT9Keyboard.getValue()
         val targetLayout = when (info.inputType and InputType.TYPE_MASK_CLASS) {
             InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
             InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
-            else -> if (preferT9) T9Keyboard.Name else TextKeyboard.Name
+            else -> resolvePrimaryLayoutName()
         }
         switchLayout(targetLayout, remember = false)
     }

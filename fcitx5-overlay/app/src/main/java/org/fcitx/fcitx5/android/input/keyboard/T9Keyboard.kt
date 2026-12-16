@@ -151,16 +151,21 @@ class T9Keyboard(
     private fun forceCornerDigitHints() {
         keyRows.take(3).forEach { row ->
             for (i in 0 until row.childCount) {
-                (row.getChildAt(i) as? AltTextKeyView)?.forceTopRightAltText()
+                (row.getChildAt(i) as? AltTextKeyView)?.let { key ->
+                    key.forceTopRightAltText()
+                    key.mainText.gravity = Gravity.CENTER
+                    key.mainText.textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }
             }
         }
     }
 
-    /** Schema name on space; digit hint `0` stays top-right. */
+    /** Schema name centered on space; digit hint `0` stays top-right. */
     private fun setupSpaceMicWithCornerZero() {
         val sv = space as? AltTextKeyView ?: return
         sv.forceTopRightAltText()
         sv.mainText.gravity = Gravity.CENTER
+        sv.mainText.textAlignment = View.TEXT_ALIGNMENT_CENTER
         sv.mainText.setTextColor(theme.altKeyTextColor.alpha(0.85f))
         sv.mainText.setCompoundDrawables(null, null, null, null)
     }
@@ -356,6 +361,9 @@ class T9Keyboard(
     override fun onAttach() {
         super.onAttach()
         updateLangSwitch(chineseActive = true)
+        // 再次锁定：ABC 居中、数字右上角（避免标点位置偏好改回「底部」）.
+        forceCornerDigitHints()
+        setupSpaceMicWithCornerZero()
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
@@ -375,9 +383,12 @@ class T9Keyboard(
             ime.uniqueName == "rime" -> "仓·九宫格"
             else -> name.ifEmpty { short.ifEmpty { "仓·九宫格" } }
         }
-        space.mainText.gravity = android.view.Gravity.CENTER
+        space.mainText.gravity = Gravity.CENTER
+        space.mainText.textAlignment = View.TEXT_ALIGNMENT_CENTER
         space.mainText.setTextColor(theme.altKeyTextColor.alpha(0.85f))
         space.mainText.text = label
+        // Keep「0」as top-right corner hint while schema label stays centered.
+        (space as? AltTextKeyView)?.forceTopRightAltText()
     }
 
     /** Paint WeChat-style 中/英 glyph directly onto the lang key. */

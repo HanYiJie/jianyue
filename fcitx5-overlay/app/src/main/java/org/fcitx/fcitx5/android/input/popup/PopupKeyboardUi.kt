@@ -114,11 +114,16 @@ class PopupKeyboardUi(
 
         focusRow = 0
         focusColumn = if (sequentialOrder) {
-            // 初始焦点落在数字键（大写…数字…小写的中位），弹层仍对准手指.
+            // 九键：焦点落数字；26 键：焦点落首位角标符号（非字母），否则再算几何中位.
             val digitIdx = keys.indexOfFirst { it.length == 1 && it[0].isDigit() }
-            if (digitIdx >= 0) digitIdx.coerceIn(0, columnCount - 1)
-            else calcInitialFocusedColumn(columnCount, cellWidth, outerBounds, triggerBounds)
+            val symbolIdx = keys.indexOfFirst { it.isNotEmpty() && !it[0].isLetter() }
+            when {
+                digitIdx >= 0 -> digitIdx.coerceIn(0, columnCount - 1)
+                symbolIdx >= 0 -> symbolIdx.coerceIn(0, columnCount - 1)
+                else -> calcInitialFocusedColumn(columnCount, cellWidth, outerBounds, triggerBounds)
+            }
         } else {
+            // 多行：keys[0] 会摆在焦点格；角标符号放首位即可默认选中.
             calcInitialFocusedColumn(columnCount, cellWidth, outerBounds, triggerBounds)
         }
     }

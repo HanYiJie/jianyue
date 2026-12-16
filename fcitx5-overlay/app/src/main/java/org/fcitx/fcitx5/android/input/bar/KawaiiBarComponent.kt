@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.bar
 
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Build
 import android.util.Size
@@ -323,15 +324,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     else TextKeyboard.Name
                 )
                 layoutSwitchButton.setOnClickListener {
-                    val keyboardWindow =
-                        windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
-                    val toT9 = keyboardWindow.currentLayoutName != T9Keyboard.Name
-                    prefs.keyboard.preferT9Keyboard.setValue(toT9)
-                    keyboardWindow.switchLayout(
-                        if (toT9) T9Keyboard.Name else TextKeyboard.Name
-                    )
-                    // Ensure keyboard window is visible after switching from other panels.
-                    windowManager.attachWindow(KeyboardWindow)
+                    showLayoutPickerDialog()
                 }
                 undoButton.setOnClickListener {
                     service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true)
@@ -594,23 +587,42 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         evalIdleUiState()
     }
 
+    private fun showLayoutPickerDialog() {
+        val preferT9 = prefs.keyboard.preferT9Keyboard.getValue()
+        val items = arrayOf(
+            context.getString(R.string.layout_picker_cang_t9),
+            context.getString(R.string.layout_picker_full_key),
+        )
+        val checked = if (preferT9) 0 else 1
+        val dialog = android.app.AlertDialog.Builder(context)
+            .setTitle(R.string.layout_picker_title)
+            .setSingleChoiceItems(items, checked) { d, which ->
+                val keyboardWindow =
+                    windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
+                keyboardWindow.applyChineseInputLayout(t9 = which == 0)
+                windowManager.attachWindow(KeyboardWindow)
+                d.dismiss()
+            }
+            .create()
+        service.showDialog(dialog)
+    }
+
     private fun applyLayoutSwitchLabel(
         button: TextToolButton,
         layoutName: String
     ) {
-        val onT9 = when (layoutName) {
+        // 显示当前中文布局偏好（九/全）；英文态仍显示上次中文选择.
+        val preferT9 = when (layoutName) {
             T9Keyboard.Name -> true
-            TextKeyboard.Name -> false
+            TextKeyboard.Name -> prefs.keyboard.preferT9Keyboard.getValue()
             else -> prefs.keyboard.preferT9Keyboard.getValue()
         }
-        // Label shows the layout you can switch *to*.
-        if (onT9) {
-            button.setText(context.getString(R.string.layout_switch_to_qwerty))
-            button.contentDescription = context.getString(R.string.layout_switch_to_qwerty_desc)
-        } else {
+        if (preferT9) {
             button.setText(context.getString(R.string.layout_switch_to_t9))
-            button.contentDescription = context.getString(R.string.layout_switch_to_t9_desc)
+        } else {
+            button.setText(context.getString(R.string.layout_switch_to_qwerty))
         }
+        button.contentDescription = context.getString(R.string.layout_picker_desc)
     }
 
 }
