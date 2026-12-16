@@ -78,4 +78,3 @@ adb push rime/. /sdcard/Android/data/<键月应用目录>/files/data/rime/
 
 - [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)
 - [rime-ice / 雾凇拼音](https://github.com/iDvel/rime-ice)
-- 仓输入法九宫格方案思路
