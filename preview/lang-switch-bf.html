@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>中/英键 · 比例微调</title>
+  <style>
+    body {
+      min-height: 100vh; margin: 0;
+      font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(165deg, #f4f5f7, #dde3ec);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 28px; padding: 32px 16px;
+      color: #1c1c1e;
+    }
+    h1 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+    p { margin: 0; color: #6b6b73; font-size: 0.9rem; }
+    .row { display: flex; gap: 36px; align-items: flex-end; }
+    figure { margin: 0; text-align: center; }
+    figcaption { margin-top: 10px; font-size: 0.75rem; color: #8e8e93; }
+
+    .key {
+      width: 72px; height: 60px; border-radius: 12px;
+      background: #d6d6db;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.65) inset, 0 1px 2px rgba(0,0,0,0.06);
+      position: relative;
+    }
+    /* 白底在下：略小、略靠边，不抢主字 */
+    .badge {
+      position: absolute;
+      right: 6px; bottom: 6px;
+      z-index: 1;
+      min-width: 20px; height: 15px; padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.92);
+      color: #9a9aa0;
+      font-size: 9px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      letter-spacing: 0.06em;
+    }
+    /* 主字略偏左上，给角标留气口；字号别顶满键面 */
+    .main {
+      position: absolute;
+      left: 0; right: 0; top: 0; bottom: 2px;
+      z-index: 2;
+      display: flex; align-items: center; justify-content: center;
+      padding-right: 6px; padding-bottom: 4px;
+      font-size: 23px; font-weight: 750; line-height: 1;
+      color: #1c1c1e;
+      pointer-events: none;
+    }
+    .note {
+      max-width: 420px; text-align: center; font-size: 0.84rem;
+      color: #555; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <h1>比例已调</h1>
+  <p>主字略收 · 角标更小更淡 · 白底仍在字下</p>
+  <div class="row">
+    <figure>
+      <div class="key">
+        <span class="badge">EN</span>
+        <span class="main">中</span>
+      </div>
+      <figcaption>中文模式</figcaption>
+    </figure>
+    <figure>
+      <div class="key">
+        <span class="badge">CN</span>
+        <span class="main">英</span>
+      </div>
+      <figcaption>英文模式</figcaption>
+    </figure>
+  </div>
+  <p class="note">回「好」打包；还要再大/再小直接说。</p>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>中/英键 · 新一轮方向</title>
+  <style>
+    :root {
+      --page: #eef0f3;
+      --ink: #1c1c1e;
+      --mute: #8e8e93;
+      --key: #d6d6db;
+      --accent: #2f6fed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(900px 420px at 12% -8%, #fff 0%, transparent 55%),
+        radial-gradient(720px 400px at 100% 0%, #d9e2f0 0%, transparent 52%),
+        var(--page);
+      color: var(--ink);
+      padding: 36px 20px 64px;
+    }
+    header { text-align: center; margin-bottom: 26px; }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header p { margin-top: 8px; color: var(--mute); font-size: 0.9rem; line-height: 1.5; }
+
+    .grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; max-width: 420px; }
+    }
+
+    .card {
+      background: rgba(255,255,255,0.74);
+      border: 1px solid rgba(0,0,0,0.06);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(40,50,70,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tag {
+      align-self: flex-start;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: rgba(47,111,237,0.1);
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .card h2 { font-size: 1.02rem; font-weight: 700; }
+    .card .desc { font-size: 0.84rem; color: #5c5c66; line-height: 1.5; }
+
+    .stage {
+      background: #e4e4e8;
+      border-radius: 14px;
+      padding: 20px 12px 14px;
+      display: flex;
+      justify-content: center;
+    }
+    .pair { display: flex; gap: 22px; align-items: flex-end; }
+    .pair figure { text-align: center; }
+    .pair figcaption {
+      margin-top: 8px;
+      font-size: 0.7rem;
+      color: var(--mute);
+      letter-spacing: 0.04em;
+    }
+
+    .key {
+      width: 64px;
+      height: 54px;
+      border-radius: 11px;
+      background: var(--key);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.65) inset, 0 1px 2px rgba(0,0,0,0.06);
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* B · 主字 + 角标（保留） */
+    .b .main {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 750; color: var(--ink);
+    }
+    .b .badge {
+      position: absolute; right: 5px; bottom: 4px;
+      min-width: 18px; height: 16px; padding: 0 4px;
+      border-radius: 5px; background: rgba(255,255,255,0.88);
+      color: var(--mute); font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* D · 上下堆叠 */
+    .d .stack {
+      position: absolute; inset: 6px 8px;
+      display: flex; flex-direction: column;
+      justify-content: space-between; align-items: center;
+    }
+    .d .top {
+      font-size: 18px; font-weight: 750; color: var(--ink); line-height: 1;
+    }
+    .d .bot {
+      font-size: 11px; font-weight: 600; color: #a0a0a6; line-height: 1;
+      letter-spacing: 0.02em;
+    }
+    .d .rule {
+      width: 18px; height: 1px; background: #c5c5cb; border-radius: 1px;
+    }
+
+    /* E · 圆点状态 */
+    .e .label {
+      position: absolute; left: 0; right: 0; top: 0; bottom: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 750; color: var(--ink);
+    }
+    .e .dots {
+      position: absolute; left: 0; right: 0; bottom: 7px;
+      display: flex; justify-content: center; gap: 5px;
+    }
+    .e .dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: #c0c0c6;
+    }
+    .e .dot.on { background: var(--ink); }
+
+    /* F · 双语标签条 */
+    .f .bar {
+      position: absolute; left: 5px; right: 5px; top: 5px; bottom: 5px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.35);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+    }
+    .f .big {
+      font-size: 17px; font-weight: 750; color: var(--ink); line-height: 1;
+    }
+    .f .small {
+      font-size: 9px; font-weight: 600; color: #95959c;
+      letter-spacing: 0.12em; text-transform: uppercase; line-height: 1;
+    }
+
+    /* G · 切换箭头 */
+    .g .cur {
+      position: absolute; left: 8px; top: 0; bottom: 0;
+      display: flex; align-items: center;
+      font-size: 20px; font-weight: 750; color: var(--ink);
+    }
+    .g .to {
+      position: absolute; right: 7px; top: 0; bottom: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1px;
+      color: #9a9aa0;
+    }
+    .g .to .arrow {
+      font-size: 9px; line-height: 1; opacity: 0.85;
+    }
+    .g .to .ch {
+      font-size: 11px; font-weight: 700; line-height: 1;
+    }
+
+    .pick {
+      margin-top: auto;
+      border: 0; border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit; font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; background: var(--ink); color: #fff;
+    }
+    .pick.ghost {
+      background: transparent; color: var(--ink);
+      border: 1px solid rgba(0,0,0,0.12);
+    }
+    .foot {
+      max-width: 720px; margin: 24px auto 0;
+      text-align: center; font-size: 0.84rem; color: #666; line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>中 / 英键 · 新一轮（已去掉 A、C）</h1>
+    <p>保留上一轮的 B，再补 D / E / F / G。回复字母即可。</p>
+  </header>
+
+  <div class="grid">
+    <article class="card" id="B">
+      <span class="tag">方向 B · 保留</span>
+      <h2>主字 + 角标</h2>
+      <p class="desc">中间超大当前语言；右下小角标表示还能切到谁。信息最少、最好认。</p>
+      <div class="stage"><div class="pair">
+        <figure>
+          <div class="key b"><span class="main">中</span><span class="badge">英</span></div>
+          <figcaption>中文</figcaption>
+        </figure>
+        <figure>
+          <div class="key b"><span class="main">英</span><span class="badge">中</span></div>
+          <figcaption>英文</figcaption>
+        </figure>
+      </div></div>
+      <button class="pick" type="button" onclick="choose('B')">选 B</button>
+    </article>
+
+    <article class="card" id="D">
+      <span class="tag">方向 D · 新</span>
+      <h2>上下堆叠</h2>
+      <p class="desc">上面当前语言，下面淡色目标语言，中间一根细线分隔。竖向阅读很顺。</p>
+      <div class="stage"><div class="pair">
+        <figure>
+          <div class="key d"><div class="stack">
+            <span class="top">中</span><span class="rule"></span><span class="bot">英</span>
+          </div></div>
+          <figcaption>中文</figcaption>
+        </figure>
+        <figure>
+          <div class="key d"><div class="stack">
+            <span class="top">英</span><span class="rule"></span><span class="bot">中</span>
+          </div></div>
+          <figcaption>英文</figcaption>
+        </figure>
+      </div></div>
+      <button class="pick ghost" type="button" onclick="choose('D')">选 D</button>
+    </article>
+
+    <article class="card" id="E">
+      <span class="tag">方向 E · 新</span>
+      <h2>单字 + 圆点</h2>
+      <p class="desc">只显示当前语言一个大字；底下两个圆点表示双态（实心=当前）。极简。</p>
+      <div class="stage"><div class="pair">
+        <figure>
+          <div class="key e">
+            <span class="label">中</span>
+            <div class="dots"><span class="dot on"></span><span class="dot"></span></div>
+          </div>
+          <figcaption>中文</figcaption>
+        </figure>
+        <figure>
+          <div class="key e">
+            <span class="label">英</span>
+            <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+          </div>
+          <figcaption>英文</figcaption>
+        </figure>
+      </div></div>
+      <button class="pick ghost" type="button" onclick="choose('E')">选 E</button>
+    </article>
+
+    <article class="card" id="F">
+      <span class="tag">方向 F · 新</span>
+      <h2>中文大字 + 英文脚注</h2>
+      <p class="desc">主语言用汉字，下面跟一行很小的 CN / EN，方便双语用户扫一眼确认。</p>
+      <div class="stage"><div class="pair">
+        <figure>
+          <div class="key f"><div class="bar">
+            <span class="big">中</span><span class="small">CN</span>
+          </div></div>
+          <figcaption>中文</figcaption>
+        </figure>
+        <figure>
+          <div class="key f"><div class="bar">
+            <span class="big">英</span><span class="small">EN</span>
+          </div></div>
+          <figcaption>英文</figcaption>
+        </figure>
+      </div></div>
+      <button class="pick ghost" type="button" onclick="choose('F')">选 F</button>
+    </article>
+
+    <article class="card" id="G">
+      <span class="tag">方向 G · 新</span>
+      <h2>当前 → 目标</h2>
+      <p class="desc">左边当前语言，右边小箭头 + 可切换目标。强调「点一下会切到哪里」。</p>
+      <div class="stage"><div class="pair">
+        <figure>
+          <div class="key g">
+            <span class="cur">中</span>
+            <span class="to"><span class="arrow">›</span><span class="ch">英</span></span>
+          </div>
+          <figcaption>中文</figcaption>
+        </figure>
+        <figure>
+          <div class="key g">
+            <span class="cur">英</span>
+            <span class="to"><span class="arrow">›</span><span class="ch">中</span></span>
+          </div>
+          <figcaption>英文</figcaption>
+        </figure>
+      </div></div>
+      <button class="pick ghost" type="button" onclick="choose('G')">选 G</button>
+    </article>
+  </div>
+
+  <p class="foot">直接回复 <strong>B / D / E / F / G</strong>。选定后我改到九键和 26 键实现。</p>
+  <script>
+    function choose(id) {
+      document.querySelectorAll('.card').forEach(c => {
+        c.style.outline = c.id === id ? '2px solid #2f6fed' : 'none';
+      });
+      let tip = document.getElementById('chosen');
+      if (!tip) {
+        tip = document.createElement('p');
+        tip.id = 'chosen';
+        tip.className = 'foot';
+        tip.style.color = '#1a7f4b';
+        tip.style.fontWeight = '700';
+        document.body.appendChild(tip);
+      }
+      tip.textContent = '你点了方向 ' + id + ' — 请在对话里回复「' + id + '」以便我落到键盘。';
+      tip.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  </script>
+</body>
+</html>

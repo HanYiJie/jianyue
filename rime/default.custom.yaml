@@ -1,0 +1,4 @@
+# 键月：九键只保留仓·九宫格（切到九键即此方案）
+patch:
+  schema_list:
+    - schema: t9

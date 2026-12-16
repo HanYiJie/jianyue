@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label=".">
+  <defs>
+    <linearGradient id="bg" x1="96" y1="48" x2="420" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7F2FF"/>
+      <stop offset="0.55" stop-color="#EDE4FF"/>
+      <stop offset="1" stop-color="#D9CBF5"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="170" y1="120" x2="340" y2="360" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#4C1D95"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#4C1D95" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <!-- App tile -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Crescent -->
+  <g filter="url(#soft)">
+    <path fill="url(#moon)" d="M214 328c0-78 62-142 140-142 12 0 23.5 1.6 34.5 4.6C360 128 300 88 230 88 148 88 82 154 82 236c0 78 60 142 136 148-2.6-17-4-34.6-4-56z"/>
+    <circle cx="366" cy="168" r="14" fill="#C4B5FD"/>
+  </g>
+  <!-- . -->
+  <text x="256" y="400" text-anchor="middle"
+        font-family="Noto Serif SC, Songti SC, SimSun, serif"
+        font-size="92" font-weight="700" fill="#3B0764" opacity="0.92">.</text>
+</svg>

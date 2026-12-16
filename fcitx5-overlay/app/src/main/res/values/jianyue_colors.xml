@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="jianyue_frost">#F7F2FF</color>
+    <color name="jianyue_frost_mid">#EDE4FF</color>
+    <color name="jianyue_frost_deep">#D9CBF5</color>
+    <color name="jianyue_moon">#7C3AED</color>
+    <color name="jianyue_moon_deep">#4C1D95</color>
+    <color name="jianyue_ink">#3B0764</color>
+    <color name="jianyue_mute">#6B7280</color>
+    <color name="jianyue_card">#FFFFFF</color>
+    <color name="jianyue_home_bg">#F0ECF6</color>
+    <color name="jianyue_row_divider">#F3EEFC</color>
+</resources>

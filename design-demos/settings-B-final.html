@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>键月 · 主设置页 · B 定稿</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=DM+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --frost: #f7f2ff; --frost2: #ede4ff; --moon: #7c3aed; --moon2: #4c1d95;
+      --ink: #3b0764; --mute: #6b7280; --line: rgba(59,7,100,0.09);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 16px; padding: 28px 16px;
+      font-family: "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink);
+      background:
+        radial-gradient(900px 480px at 10% -10%, #ebe4ff 0%, transparent 55%),
+        radial-gradient(700px 400px at 100% 0%, #efe8df 0%, transparent 50%), #f3f0f8;
+    }
+    h1 { font-family: "Noto Serif SC", serif; font-size: 1.35rem; letter-spacing: 0.14em; }
+    p { color: var(--mute); font-size: 0.86rem; text-align: center; max-width: 28em; line-height: 1.5; }
+    .phone {
+      width: 100%; max-width: 360px; background: #111114; border-radius: 36px; padding: 11px;
+      box-shadow: 0 22px 48px rgba(46,16,101,0.16);
+    }
+    .screen {
+      border-radius: 28px; overflow: hidden; min-height: 680px;
+      background: linear-gradient(180deg, #f7f2ff, #f0ecf6);
+      display: flex; flex-direction: column;
+    }
+    .sb {
+      height: 26px; display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 16px 0; font-size: 0.64rem; font-weight: 650;
+    }
+    .bar {
+      height: 48px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.04em;
+    }
+    .bar svg { width: 22px; height: 22px; opacity: 0.75; }
+    .scroll { flex: 1; padding-bottom: 20px; }
+    .card {
+      margin: 8px 14px 12px; background: #fff; border-radius: 18px;
+      border: 1px solid var(--line); overflow: hidden;
+      box-shadow: 0 8px 20px rgba(59,7,100,0.05);
+    }
+    .head {
+      padding: 12px 16px 4px; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--moon);
+    }
+    .row {
+      display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+    }
+    .row + .row { border-top: 1px solid #f3eefc; }
+    .ic {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--frost);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .ic svg { width: 18px; height: 18px; stroke: var(--moon); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .lab { font-size: 0.92rem; font-weight: 600; color: #24113f; }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M12 4h2a2 2 0 1 1 0 4h6v3a2 2 0 1 1 0 4v5H15a2 2 0 1 0-4 0H6v-5a2 2 0 1 1 0-4V8h4a2 2 0 1 0 2-4z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a1 1 0 0 1 0-2h.5a4 4 0 1 0 0-8H12z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14" cy="7.5" r="1"/></symbol>
+    <symbol id="i-kb" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M10 14h8"/></symbol>
+    <symbol id="i-cand" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M15 5H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9z"/><path d="M15 5v4h4M9 12h6M9 16h4"/></symbol>
+    <symbol id="i-emoji" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10h.01M16 10h.01M8.5 15c1 1.2 2.2 1.8 3.5 1.8S14.5 16.2 15.5 15"/></symbol>
+    <symbol id="i-plugin" viewBox="0 0 24 24"><path d="M9 8V4h6v4M9 16v4h6v-4M7 8h10v8H7z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></symbol>
+  </svg>
+
+  <h1>B · 双卡分组 · 定稿</h1>
+  <p>顶部品牌条 + 引擎卡 / 外观与输入卡。选定方向，作 App 落地参照。</p>
+
+  <div class="phone"><div class="screen">
+    <div class="sb"><span>10:15</span><span>●●●</span></div>
+    <div class="bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+      <div>键月</div>
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+    </div>
+    <div class="scroll">
+      <div class="card">
+        <div class="head">引擎 · Fcitx</div>
+        <div class="row"><div class="ic"><svg><use href="#i-sliders"/></svg></div><div class="lab">全局选项</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-globe"/></svg></div><div class="lab">输入法</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-puzzle"/></svg></div><div class="lab">附加组件</div></div>
+      </div>
+      <div class="card">
+        <div class="head">外观与输入 · Android</div>
+        <div class="row"><div class="ic"><svg><use href="#i-palette"/></svg></div><div class="lab">主题</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-kb"/></svg></div><div class="lab">虚拟键盘</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-cand"/></svg></div><div class="lab">候选窗口</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-clip"/></svg></div><div class="lab">剪贴板</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-emoji"/></svg></div><div class="lab">表情和符号</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-plugin"/></svg></div><div class="lab">插件</div></div>
+        <div class="row"><div class="ic"><svg><use href="#i-more"/></svg></div><div class="lab">高级</div></div>
+      </div>
+    </div>
+  </div></div>
+</body>
+</html>

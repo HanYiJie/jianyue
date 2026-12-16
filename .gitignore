@@ -1,0 +1,24 @@
+﻿.DS_Store
+Thumbs.db
+*.apk
+!release/*.apk
+*.ap_
+local.properties
+.idea/
+.gradle/
+**/build/
+**/.cxx/
+*.iml
+.kotlin/
+*.log
+
+# Upstream fcitx5-android build tree (local only)
+/fcitx5-t9/
+
+# Local build tooling (gettext binaries, etc.)
+/tools/
+
+# Local scratch / adb debug dumps
+tmp_*
+tmp_ui/
+

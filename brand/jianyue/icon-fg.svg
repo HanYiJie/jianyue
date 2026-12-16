@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" fill="none">
+  <!-- Android adaptive foreground (safe zone ~66dp centered in 108) -->
+  <defs>
+    <linearGradient id="moon" x1="36" y1="28" x2="72" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#4C1D95"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0, -2)">
+    <path fill="url(#moon)" d="M42 68c0-15.5 12.2-28 28-28 2.4 0 4.7.3 6.9.9C72.5 28.5 60.8 20.5 47 20.5 31 20.5 18 33.5 18 49.5c0 15.4 11.8 28 26.8 29.2C44.4 75.4 42 71.9 42 68z"/>
+    <circle cx="74" cy="34" r="2.8" fill="#C4B5FD"/>
+    <text x="54" y="86" text-anchor="middle"
+          font-family="Noto Serif SC, Songti SC, SimSun, serif"
+          font-size="18" font-weight="700" fill="#3B0764">.</text>
+  </g>
+</svg>
