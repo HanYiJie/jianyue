@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="jianyue_frost">#F7F2FF</color>
-    <color name="jianyue_frost_mid">#EDE4FF</color>
-    <color name="jianyue_frost_deep">#D9CBF5</color>
-    <color name="jianyue_moon">#7C3AED</color>
-    <color name="jianyue_moon_deep">#4C1D95</color>
-    <color name="jianyue_ink">#3B0764</color>
+    <!-- Soft Glass: cool mist background + translucent white cards + soft blue accent -->
+    <color name="jianyue_frost">#F5F7FB</color>
+    <color name="jianyue_frost_mid">#E8EDF5</color>
+    <color name="jianyue_frost_deep">#D4DCE8</color>
+    <color name="jianyue_moon">#4F7CFF</color>
+    <color name="jianyue_moon_deep">#F5F7FB</color>
+    <color name="jianyue_ink">#111827</color>
     <color name="jianyue_mute">#6B7280</color>
-    <color name="jianyue_card">#FFFFFF</color>
-    <color name="jianyue_home_bg">#F0ECF6</color>
-    <color name="jianyue_row_divider">#F3EEFC</color>
+    <color name="jianyue_card">#FAFBFD</color>
+    <color name="jianyue_card_stroke">#1A1C2433</color>
+    <color name="jianyue_home_bg">#E7ECF4</color>
+    <color name="jianyue_row_divider">#E8EDF5</color>
+    <color name="jianyue_chip">#E8EEF8</color>
 </resources>

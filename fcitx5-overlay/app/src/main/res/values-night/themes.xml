@@ -3,10 +3,19 @@
 
     <style name="Theme.FcitxAppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/jianyue_moon</item>
-        <item name="colorPrimaryDark">@color/jianyue_moon_deep</item>
+        <item name="colorPrimaryDark">@color/jianyue_home_bg</item>
         <item name="colorAccent">@color/jianyue_moon</item>
-        <item name="colorControlNormal">@color/jianyue_frost_deep</item>
-        <item name="android:statusBarColor" tools:targetApi="l">@color/jianyue_moon_deep</item>
+        <item name="colorControlActivated">@color/jianyue_moon</item>
+        <item name="colorControlNormal">@color/jianyue_mute</item>
+        <item name="android:colorBackground">@color/jianyue_home_bg</item>
+        <item name="android:windowBackground">@drawable/bg_jianyue_home</item>
+        <item name="android:textColorPrimary">@color/jianyue_ink</item>
+        <item name="android:textColorSecondary">@color/jianyue_mute</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/jianyue_frost</item>
+        <item name="android:navigationBarColor" tools:targetApi="l">@color/jianyue_home_bg</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Jianyue</item>
         <item name="colorLogFatal">@color/red_A700</item>
         <item name="colorLogError">@color/red_400</item>
         <item name="colorLogWarning">@color/yellow_500</item>

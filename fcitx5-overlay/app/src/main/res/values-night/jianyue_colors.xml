@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Soft Glass (dark): deep slate + frosted panels -->
+    <color name="jianyue_frost">#171B24</color>
+    <color name="jianyue_frost_mid">#1E2430</color>
+    <color name="jianyue_frost_deep">#2A3344</color>
+    <color name="jianyue_moon">#7B9CFF</color>
+    <color name="jianyue_moon_deep">#171B24</color>
+    <color name="jianyue_ink">#F3F4F6</color>
+    <color name="jianyue_mute">#9CA3AF</color>
+    <color name="jianyue_card">#1C212B</color>
+    <color name="jianyue_card_stroke">#33FFFFFF</color>
+    <color name="jianyue_home_bg">#12151C</color>
+    <color name="jianyue_row_divider">#262C38</color>
+    <color name="jianyue_chip">#262D3B</color>
+</resources>

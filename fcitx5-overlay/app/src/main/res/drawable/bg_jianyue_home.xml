@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
-        android:angle="270"
+        android:angle="160"
         android:startColor="@color/jianyue_frost"
+        android:centerColor="@color/jianyue_frost_mid"
         android:endColor="@color/jianyue_home_bg" />
 </shape>

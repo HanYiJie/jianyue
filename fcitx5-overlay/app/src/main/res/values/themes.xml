@@ -3,19 +3,42 @@
 
     <style name="Theme.FcitxAppTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">@color/jianyue_moon</item>
-        <item name="colorPrimaryDark">@color/jianyue_moon_deep</item>
+        <item name="colorPrimaryDark">@color/jianyue_home_bg</item>
         <item name="colorAccent">@color/jianyue_moon</item>
-        <item name="android:colorBackground">@color/jianyue_frost</item>
-        <item name="android:windowBackground">@color/jianyue_frost</item>
-        <item name="colorControlNormal">@color/jianyue_moon_deep</item>
-        <item name="android:statusBarColor" tools:targetApi="l">@color/jianyue_moon_deep</item>
-        <item name="android:navigationBarColor" tools:targetApi="l">@color/jianyue_frost</item>
+        <item name="colorControlActivated">@color/jianyue_moon</item>
+        <item name="colorControlNormal">@color/jianyue_mute</item>
+        <item name="android:colorBackground">@color/jianyue_home_bg</item>
+        <item name="android:windowBackground">@drawable/bg_jianyue_home</item>
+        <item name="android:textColorPrimary">@color/jianyue_ink</item>
+        <item name="android:textColorSecondary">@color/jianyue_mute</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/jianyue_frost</item>
+        <item name="android:navigationBarColor" tools:targetApi="l">@color/jianyue_home_bg</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Jianyue</item>
         <item name="colorLogFatal">@color/red_A700</item>
         <item name="colorLogError">@color/red_400</item>
         <item name="colorLogWarning">@color/yellow_800</item>
         <item name="colorLogInfo">@color/blue_500</item>
         <item name="colorLogDebug">@color/grey_700</item>
         <item name="colorLogVerbose">@color/grey_700</item>
+    </style>
+
+    <style name="ThemeOverlay.Jianyue.Toolbar" parent="ThemeOverlay.AppCompat.ActionBar">
+        <item name="colorControlNormal">@color/jianyue_ink</item>
+        <item name="android:textColorPrimary">@color/jianyue_ink</item>
+        <item name="android:textColorSecondary">@color/jianyue_mute</item>
+    </style>
+
+    <style name="PreferenceThemeOverlay.Jianyue" parent="@style/PreferenceThemeOverlay">
+        <item name="preferenceCategoryStyle">@style/Preference.Jianyue.Category</item>
+        <item name="android:colorBackground">@color/jianyue_home_bg</item>
+    </style>
+
+    <style name="Preference.Jianyue.Category" parent="@style/Preference.Category">
+        <item name="android:layout">@layout/preference_category_jianyue</item>
+        <item name="android:selectable">false</item>
+        <item name="android:shouldDisableView">false</item>
     </style>
 
     <style name="Theme.InputViewTheme" parent="@android:style/Theme.DeviceDefault.Settings" />
