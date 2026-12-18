@@ -77,6 +77,14 @@ object MathExpression {
         if (raw.isEmpty()) return null
         val normalized = normalize(raw) ?: return null
         if (!normalized.any { it in "+-*/%" }) return null
+        // Reject date/phone-like dashed numbers (`2024-01-01`, `138-0000-0000`) when
+        // the only operator is `-` and there are 2+ separators.
+        if (!normalized.any { it in "+*/%" }) {
+            val parts = normalized.split('-')
+            if (parts.size >= 3 && parts.all { it.isNotEmpty() && it.all(Char::isDigit) }) {
+                return null
+            }
+        }
         val value = evaluate(normalized) ?: return null
         return Match(raw = raw, normalized = normalized, result = formatResult(value))
     }

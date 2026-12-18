@@ -41,10 +41,13 @@ import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
@@ -55,12 +58,14 @@ import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
 import org.fcitx.fcitx5.android.core.SubtypeManager
+import org.fcitx.fcitx5.android.core.deployRime
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
+import org.fcitx.fcitx5.android.data.rime.RimePinyinAutoCorrect
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
@@ -220,6 +225,22 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             postFcitxJob {
                 SubtypeManager.syncWith(enabledIme())
+            }
+        }
+        // Keep RIME auto-correct rules in sync with the settings toggle.
+        // Retry: onCreate can race ahead of externalFiles data/rime copy.
+        postFcitxJob {
+            val enabled = prefs.keyboard.pinyinAutoCorrect.getValue()
+            var result = RimePinyinAutoCorrect.Result.NoRimeData
+            repeat(4) { attempt ->
+                result = withContext(Dispatchers.IO) {
+                    RimePinyinAutoCorrect.apply(enabled)
+                }
+                if (result != RimePinyinAutoCorrect.Result.NoRimeData) return@repeat
+                if (attempt < 3) delay(1000L * (attempt + 1))
+            }
+            if (result == RimePinyinAutoCorrect.Result.Changed) {
+                deployRime()
             }
         }
         super.onCreate()

@@ -46,13 +46,15 @@ engine:
   filters:
     # 不要用 t9_preedit 改 cand.preedit：在 fcitx5 下会打断逐字选词联动。
     # 数字码→拼音只在 Android PreeditUi 显示层转换。
+    # 精简候选拼音：常见字去掉，多音字/非常用字保留
+    - lua_filter@*t9_spelling_hint
     - simplifier@emoji # Emoji
     - simplifier@traditionalize # 简繁切换
     - uniquifier # 去重
 
 translator:
   prism: t9
-  spelling_hints: 100
+  spelling_hints: 1            # 仅单字生成拼音注释；词组不注音
   always_show_comments: true
   comment_format: []
 

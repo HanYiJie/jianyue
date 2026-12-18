@@ -68,7 +68,8 @@ class NumberKeyboard(
                 BackspaceKey()
             ),
             listOf(
-                LayoutSwitchKey("ABC", TextKeyboard.Name),
+                // Empty target = return to the keyboard that opened Number (T9 / 26-key).
+                LayoutSwitchKey("ABC", ""),
                 NumPadKey(",", 0xffac, 23f, 0.1f, Variant.Alternative),
                 LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, 0.13333f, Variant.AltForeground),
                 NumPadKey("0", 0xffb0, 30f, 0.23334f),

@@ -18,6 +18,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
+import org.fcitx.fcitx5.android.input.keyboard.NumberKeyboard
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
@@ -62,10 +63,16 @@ class PickerWindow(
         when (it) {
             is KeyAction.LayoutSwitchAction -> {
                 val kb = windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
-                // Empty act = return to whatever layout was showing (T9/英文).
-                // Non-empty = switch first (e.g. NumberKeyboard from symbol picker).
-                if (it.act.isNotEmpty()) {
-                    kb.switchLayout(it.act)
+                // Empty (左下角小键盘) = back to letter board (T9/全键), never Number.
+                // Number→符号→小键盘 must leave the number pad.
+                // Non-empty = switch first (e.g. number-pad icon → NumberKeyboard).
+                when {
+                    it.act.isEmpty() -> {
+                        if (kb.currentLayoutName == NumberKeyboard.Name) {
+                            kb.switchLayout("")
+                        }
+                    }
+                    else -> kb.switchLayout(it.act)
                 }
                 // switchLayout is postponed on the main executor; attach after it.
                 ContextCompat.getMainExecutor(context).execute {

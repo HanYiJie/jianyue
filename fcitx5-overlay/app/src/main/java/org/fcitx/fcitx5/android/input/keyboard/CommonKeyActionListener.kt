@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.FcitxAPI
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
@@ -67,6 +68,8 @@ class CommonKeyActionListener :
 
     // there should be a new fcitx API for this
     private suspend fun FcitxAPI.commitAndReset() {
+        // Synthetic calculator at candidate index 0 is not an engine candidate.
+        if (horizontalCandidate.tryCommitCalculatorSuggestion()) return
         if (inputMethodEntryCached.languageCode.startsWith("zh")) {
             // Chinese: select 1st candidate, except prediction candidates
             if (clientPreeditCached.isNotEmpty() || inputPanelCached.preedit.isNotEmpty()) {
@@ -94,8 +97,52 @@ class CommonKeyActionListener :
                 is FcitxKeyAction -> service.postFcitxJob {
                     sendKey(action.act, action.states.states, action.code)
                 }
-                is SymAction -> service.postFcitxJob {
-                    sendKey(action.sym, action.states)
+                is SymAction -> {
+                    val isReturn =
+                        action.sym.sym == FcitxKeyMapping.FcitxKey_Return ||
+                            action.sym.sym == FcitxKeyMapping.FcitxKey_KP_Enter
+                    val isSpace = action.sym.sym == FcitxKeyMapping.FcitxKey_space
+                    // Space: apply synthetic calculator suggestion at candidate index 0.
+                    if (isSpace && horizontalCandidate.tryCommitCalculatorSuggestion()) {
+                        return@KeyActionListener
+                    }
+                    val kbWindow =
+                        windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
+                    // Must be on the attached T9 board — not Symbol/Number with leftover T9 name.
+                    val onT9 = windowManager.isAttached(kbWindow) &&
+                        kbWindow.currentLayoutName == T9Keyboard.Name
+                    if (isReturn) {
+                        service.postFcitxJob {
+                            val raw = when {
+                                inputPanelCached.preedit.isNotEmpty() ->
+                                    inputPanelCached.preedit.toString()
+                                clientPreeditCached.isNotEmpty() ->
+                                    clientPreeditCached.toString()
+                                else -> ""
+                            }
+                            val digitComposing = raw.any { it in '2'..'9' }
+                            when {
+                                // T9: preedit shows pinyin, but RIME Return = commit_raw_input.
+                                onT9 && digitComposing -> {
+                                    val hint = T9SyllableIndex.toPinyinHint(raw)
+                                    reset()
+                                    service.lifecycleScope.launch {
+                                        service.commitText(hint)
+                                    }
+                                }
+                                // Leftover T9 digits after switch to 123/全键/符号 — discard, then Enter.
+                                !onT9 && digitComposing -> {
+                                    reset()
+                                    sendKey(action.sym, action.states)
+                                }
+                                else -> sendKey(action.sym, action.states)
+                            }
+                        }
+                    } else {
+                        service.postFcitxJob {
+                            sendKey(action.sym, action.states)
+                        }
+                    }
                 }
                 is CommitAction -> service.postFcitxJob {
                     // ASCII（英文直出）只 reset，避免误选中文候选；中文/符号仍走 commitAndReset.
@@ -172,6 +219,13 @@ class CommonKeyActionListener :
                     val key = action.key?.also { k -> lastPickerType = k.name }
                         ?: runCatching { PickerWindow.Key.valueOf(lastPickerType) }.getOrNull()
                         ?: PickerWindow.Key.Emoji
+                    // T9→符号: clear composing so Symbol Return/commit won't rewrite digits.
+                    val kbWindow =
+                        windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
+                    if (kbWindow.currentLayoutName == T9Keyboard.Name) {
+                        kbWindow.clearT9Composing()
+                        service.postFcitxJob { reset() }
+                    }
                     ContextCompat.getMainExecutor(service).execute {
                         windowManager.attachWindow(key)
                     }

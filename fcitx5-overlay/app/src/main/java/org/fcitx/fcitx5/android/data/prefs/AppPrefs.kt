@@ -165,6 +165,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "calculator_suggestion",
             true
         )
+        val pinyinAutoCorrect = switch(
+            R.string.pinyin_auto_correct,
+            "pinyin_auto_correct",
+            true,
+            summary = R.string.pinyin_auto_correct_summary
+        )
         val keepLettersUppercase = switch(
             R.string.keep_keyboard_letters_uppercase,
             "keep_keyboard_letters_uppercase",

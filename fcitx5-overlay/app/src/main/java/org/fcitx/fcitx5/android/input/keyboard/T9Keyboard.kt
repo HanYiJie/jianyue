@@ -223,12 +223,20 @@ class T9Keyboard(
             marginStart = 0
             marginEnd = sendW
         }
-        // Match send to measured spacer (same column as ⌫ / 重输), not full-width %.
-        post {
-            val w = spacer.width.coerceAtLeast(dp(48))
+        // Sync to spacer only after a real measure. A one-shot post() can run while
+        // T9 is still GONE / pre-layout (width=0) and lock marginEnd to 48dp — then
+        // 中英 shifts right and 发送 looks crushed until the IME process restarts.
+        var lastSynced = -1
+        val syncSendWidth = fun() {
+            val w = spacer.width
+            if (w <= 0 || w == lastSynced) return
+            lastSynced = w
             send.updateLayoutParams<LayoutParams> { this.width = w }
             bottomRow.updateLayoutParams<LayoutParams> { marginEnd = w }
         }
+        spacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncSendWidth() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncSendWidth() }
+        post { syncSendWidth() }
     }
 
     /**

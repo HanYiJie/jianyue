@@ -91,6 +91,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
     private var currentKeyboardName = ""
     private var lastSymbolType: String by AppPrefs.getInstance().internal.lastSymbolLayout
+    /** Primary board (T9 / Text) shown before Number/symbol — used by Number "ABC". */
+    private var lastPrimaryKeyboardName: String = ""
 
     private val t9DigitBuffer = StringBuilder()
     /** Suppress preedit→buffer sync while 选音 injects letters/digits into the engine. */
@@ -354,6 +356,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         if (target != T9Keyboard.Name) {
             t9DigitBuffer.clear()
             t9SyllableBar.clear()
+            // Drop leftover T9 composing so Number/全键 Return won't see digit preedit.
+            if (currentKeyboardName == T9Keyboard.Name) {
+                service.postFcitxJob { reset() }
+            }
         }
 
         currentKeyboardName = target
@@ -371,9 +377,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     fun switchLayout(to: String, remember: Boolean = true) {
-        val target = to.ifEmpty { lastSymbolType }
+        // Empty = Number/picker "back": restore the primary board that opened it.
+        val target = to.ifEmpty {
+            lastPrimaryKeyboardName.ifEmpty { resolvePrimaryLayoutName() }
+        }
         ContextCompat.getMainExecutor(service).execute {
             if (keyboards.containsKey(target)) {
+                // Leaving T9/Text for Number (or elsewhere): remember where to return.
+                if (currentKeyboardName == TextKeyboard.Name ||
+                    currentKeyboardName == T9Keyboard.Name
+                ) {
+                    lastPrimaryKeyboardName = currentKeyboardName
+                }
                 // Remember only number/symbol boards; T9 is a primary layout.
                 if (remember && target != TextKeyboard.Name && target != T9Keyboard.Name) {
                     lastSymbolType = target
@@ -461,11 +476,20 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             }
             return
         }
-        val digits = preedit.filter { it in '2'..'9' }
+        // Active segment only: after 分词/`'` sync must not glue `64'46` into `6446`.
+        val lastSep = preedit.indexOfLast { it == '\'' || it == ' ' }
+        val active = if (lastSep >= 0) preedit.substring(lastSep + 1) else preedit
+        val digits = active.filter { it in '2'..'9' }
         if (digits == t9DigitBuffer.toString()) return
         t9DigitBuffer.clear()
         t9DigitBuffer.append(digits)
         refreshT9SyllableBar()
+    }
+
+    /** Clear local T9 state when opening Symbol/picker without leaving KeyboardWindow layout name. */
+    fun clearT9Composing() {
+        t9DigitBuffer.clear()
+        t9SyllableBar.clear()
     }
 
     override fun onAttached() {

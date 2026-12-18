@@ -269,19 +269,36 @@ class HorizontalCandidateComponent :
         bar.notifySyntheticCandidatePresent(display.isNotEmpty())
     }
 
+    /**
+     * Apply the synthetic `=n` suggestion if present (candidate index 0).
+     * Used by Space / CommitAction so they don't hit engine `select(0)` instead.
+     */
+    fun tryCommitCalculatorSuggestion(): Boolean {
+        val match = calcMatch ?: return false
+        if (match.result == "错误") return false
+        applyCalculatorResult()
+        return true
+    }
+
     private fun applyCalculatorResult() {
         val match = calcMatch ?: return
         val result = match.result
         if (result == "错误") return
-        val raw = match.raw
         service.lifecycleScope.launch {
+            // 保留原式，在后面拼上 =结果（如 1+1 → 1+1=2）
             if (calcFromPreedit) {
                 fcitx.runOnReady { reset() }
-                service.commitText(result)
+                service.commitText("${match.raw}=$result")
             } else {
-                val ic = service.currentInputConnection
-                ic?.deleteSurroundingText(raw.length, 0)
-                service.commitText(result)
+                // Field already has the expression; if user typed trailing '=', avoid `1+1==2`.
+                val before = service.currentInputConnection
+                    ?.getTextBeforeCursor(1, 0)
+                    ?.toString()
+                if (before == "=" || before == "＝") {
+                    service.commitText(result)
+                } else {
+                    service.commitText("=$result")
+                }
             }
             calcMatch = null
             calcFromPreedit = false

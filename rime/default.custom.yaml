@@ -1,4 +1,5 @@
-# 键月：九键只保留仓·九宫格（切到九键即此方案）
+# 键月：九键 = 仓·九宫格；全键 = 雾凇拼音（拼音自动纠错挂在 rime_ice 上）
 patch:
   schema_list:
     - schema: t9
+    - schema: rime_ice
