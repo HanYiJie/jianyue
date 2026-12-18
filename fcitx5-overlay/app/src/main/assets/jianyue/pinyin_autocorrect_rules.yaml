@@ -1,6 +1,6 @@
 # JianYue: 拼音自动纠错（合并稿）
 # 雾凇手滑 + 朙月正字法/key + vu + 可选扩展 + 模糊音 + Suzu 邻键；已去重
-# jianyue_autocorrect_version: 2
+# jianyue_autocorrect_version: 4  # 去掉鼻音模糊 derive，邻键保持 正确→误触
 
 # ===== 1. 手滑换位 / 漏键（雾凇为主，含朙月重叠） =====
 - derive/([zcs])h(a|e|i|u|ai|ei|an|en|ou|uo|ua|un|ui|uan|uai|uang|ang|eng|ong)$/h$1$2/
@@ -63,14 +63,7 @@
 - derive/([g|h|k|zh|ch|sh])uai$/$1uia/
 - derive/([qrtysdghjklzxcn])uan$/$1una/
 # ===== 4. 模糊音（平翘舌 / 前后鼻音） =====
-- derive/^([zcs])h/$1/
-- derive/^([zcs])([^h])/$1h$2/
-- derive/ang$/an/
-- derive/an$/ang/
-- derive/eng$/en/
-- derive/en$/eng/
-- derive/ing$/in/
-- derive/in$/ing/
+# 正确音优先：不在此启用前后鼻音/平翘舌 derive（derive/an$/ang 会让 bang 出「半」）
 # ===== 5. QWERTY 邻键误触（Suzu，≥4 字母音节） =====
 - derive/^bang$/babg/
 - derive/^bang$/bahg/

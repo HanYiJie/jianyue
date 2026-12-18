@@ -1,5 +1,5 @@
-# JianYue: 拼音自动纠错规则（与 assets 同步；运行时由 App 按开关写入 custom.yaml）
-# jianyue_autocorrect_version: 2
+# JianYue: 拼音自动纠错规则（与 assets 同步）
+# jianyue_autocorrect_version: 4
 
 # 雾凇手滑 + 朙月正字法/key + vu + 可选扩展 + 模糊音 + Suzu 邻键；已去重
 
@@ -64,14 +64,7 @@
 - derive/([g|h|k|zh|ch|sh])uai$/$1uia/
 - derive/([qrtysdghjklzxcn])uan$/$1una/
 # ===== 4. 模糊音（平翘舌 / 前后鼻音） =====
-- derive/^([zcs])h/$1/
-- derive/^([zcs])([^h])/$1h$2/
-- derive/ang$/an/
-- derive/an$/ang/
-- derive/eng$/en/
-- derive/en$/eng/
-- derive/ing$/in/
-- derive/in$/ing/
+# 正确音优先：不在此启用前后鼻音/平翘舌 derive（derive/an$/ang 会让 bang 出「半」）
 # ===== 5. QWERTY 邻键误触（Suzu，≥4 字母音节） =====
 - derive/^bang$/babg/
 - derive/^bang$/bahg/
