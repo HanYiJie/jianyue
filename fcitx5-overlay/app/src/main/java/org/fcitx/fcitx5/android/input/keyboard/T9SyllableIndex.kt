@@ -92,6 +92,18 @@ object T9SyllableIndex {
         else -> emptyList()
     }
 
+    /** Longest syllable encoding that is a prefix of [digits], or 0. */
+    fun longestEncodedPrefixLen(digits: String): Int {
+        if (digits.isEmpty() || digits.any { it !in '2'..'9' }) return 0
+        var best = 0
+        for (enc in encoded) {
+            if (enc.length > best && enc.length <= digits.length && digits.startsWith(enc)) {
+                best = enc.length
+            }
+        }
+        return best
+    }
+
     /**
      * Narrow [digits] to the active first-syllable window so a long run like
      * `93663` still offers wen/zen/ye/ze instead of every prefix of the whole string.
@@ -103,12 +115,7 @@ object T9SyllableIndex {
     fun matchActiveSegment(digits: String, limit: Int = 16): List<String> {
         if (digits.isEmpty() || digits.any { it !in '2'..'9' }) return emptyList()
         val letters = lettersForDigit(digits[0])
-        var best = 0
-        for (enc in encoded) {
-            if (enc.length > best && enc.length <= digits.length && digits.startsWith(enc)) {
-                best = enc.length
-            }
-        }
+        val best = longestEncodedPrefixLen(digits)
         if (best <= 0) {
             return letters.take(limit)
         }

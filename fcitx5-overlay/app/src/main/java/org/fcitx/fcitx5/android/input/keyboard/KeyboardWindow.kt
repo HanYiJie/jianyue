@@ -101,9 +101,54 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var lastPrimaryKeyboardName: String = ""
 
     private val t9DigitBuffer = StringBuilder()
-    /** Suppress preedit→buffer sync while 选音 injects letters/digits into the engine. */
+    /**
+     * Digit runs after the first in soft-delimited preedit (`426 33 22` → head `426`,
+     * trailing `3322`). Kept so 选完 hao 还能把 de/ba 接回去；选音栏本身只看 [t9DigitBuffer].
+     */
+    private val t9TrailingDigits = StringBuilder()
+    /** How many soft-delimited digit runs head+trailing came from (for backspacing seps). */
+    private var t9DigitRunCount: Int = 0
+    /**
+     * User pressed 分词/`'`：不要把后续数字段粘回前一段（`64'26` 保持 ni|ao，避免 niao）。
+     * 引擎软分词（`6 6`）不置此标志，选音仍可拼出 mo。
+     */
+    private var t9HardDelimited: Boolean = false
+    /** Last preedit that still contains unfinished T9 digits — used for accurate backspace span. */
+    private var t9LastDigitPreedit: String = ""
+    /** Suppress preedit→buffer sync / double-pick while 选音 injects letters/digits into the engine. */
     @Volatile
     private var t9PickInFlight = false
+
+    private fun clearT9DigitState(clearHardDelimited: Boolean = false) {
+        t9DigitBuffer.clear()
+        t9TrailingDigits.clear()
+        t9DigitRunCount = 0
+        t9LastDigitPreedit = ""
+        if (clearHardDelimited) t9HardDelimited = false
+    }
+
+    /** Digits used for 选音：软分词若切断了更长音节（66→6|6），拼回再匹配. */
+    private fun t9DigitsForSyllableMatch(): String {
+        val head = t9DigitBuffer.toString()
+        val trail = t9TrailingDigits.toString()
+        if (trail.isEmpty() || t9HardDelimited) return head
+        val joined = head + trail
+        val headLen = T9SyllableIndex.longestEncodedPrefixLen(head)
+        val joinedLen = T9SyllableIndex.longestEncodedPrefixLen(joined)
+        return if (joinedLen > headLen) joined else head
+    }
+
+    private fun t9DigitsFull(): String =
+        t9DigitBuffer.toString() + t9TrailingDigits.toString()
+
+    /** Inclusive length from first to last digit in preedit (covers soft spaces/`'` between runs). */
+    private fun t9UnfinishedDigitSpanLength(preedit: String, fallbackDigits: String): Int {
+        val first = preedit.indexOfFirst { it in '2'..'9' }
+        val last = preedit.indexOfLast { it in '2'..'9' }
+        if (first >= 0 && last >= first) return last - first + 1
+        val runs = t9DigitRunCount.coerceAtLeast(1)
+        return fallbackDigits.length + (runs - 1).coerceAtLeast(0)
+    }
 
     private var t9Host: ConstraintLayout? = null
     private var textHost: View? = null
@@ -133,7 +178,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private fun toggleChineseEnglishBoard() {
         val prefs = AppPrefs.getInstance()
         val onEnglish = prefs.internal.englishBoard.getValue()
-        t9DigitBuffer.clear()
+        clearT9DigitState(clearHardDelimited = true)
         if (onEnglish) {
             // 英 → 中：恢复仓九宫格或全键
             prefs.internal.englishBoard.setValue(false)
@@ -152,7 +197,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val prefs = AppPrefs.getInstance()
         prefs.keyboard.preferT9Keyboard.setValue(t9)
         prefs.internal.englishBoard.setValue(false)
-        t9DigitBuffer.clear()
+        clearT9DigitState(clearHardDelimited = true)
         switchLayout(if (t9) T9Keyboard.Name else TextKeyboard.Name, remember = false)
     }
 
@@ -362,7 +407,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         numberHost?.visibility = if (target == NumberKeyboard.Name) View.VISIBLE else View.GONE
 
         if (target != T9Keyboard.Name) {
-            t9DigitBuffer.clear()
+            clearT9DigitState(clearHardDelimited = true)
             t9SyllableBar.clear()
             // Drop leftover T9 composing so Number/全键 Return won't see digit preedit.
             if (currentKeyboardName == T9Keyboard.Name) {
@@ -451,7 +496,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
         if (empty && currentKeyboardName == T9Keyboard.Name) {
-            t9DigitBuffer.clear()
+            clearT9DigitState(clearHardDelimited = true)
             refreshT9SyllableBar()
         }
         currentKeyboard?.onPreeditEmptyStateUpdate(empty)
@@ -508,25 +553,50 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         // Letter-only / empty preedit (e.g. after 选完 ni'ma)：清掉本地数字缓冲，
         // 否则会残留 6 又冒出 m/n/o。
         if (preedit.isEmpty() || preedit.none { it in '2'..'9' }) {
-            if (t9DigitBuffer.isNotEmpty()) {
-                t9DigitBuffer.clear()
+            if (t9DigitBuffer.isNotEmpty() || t9TrailingDigits.isNotEmpty() || t9HardDelimited) {
+                clearT9DigitState(clearHardDelimited = true)
                 refreshT9SyllableBar()
             }
             return
         }
-        // Active segment only: after 分词/`'` sync must not glue `64'46` into `6446`.
-        val lastSep = preedit.indexOfLast { it == '\'' || it == ' ' }
-        val active = if (lastSep >= 0) preedit.substring(lastSep + 1) else preedit
-        val digits = active.filter { it in '2'..'9' }
-        if (digits == t9DigitBuffer.toString()) return
+        // First digit run → 选音栏；后续 runs 进 trailing，选完音节后拼回 remaining。
+        // 这样 `426 33 22` 先选 hao，选完还能选 de/ba；也不会把 `64'26` 粘成 niao。
+        val runs = Regex("[2-9]+").findAll(preedit).map { it.value }.toList()
+        if (runs.isEmpty()) {
+            if (t9DigitBuffer.isNotEmpty() || t9TrailingDigits.isNotEmpty() || t9HardDelimited) {
+                clearT9DigitState(clearHardDelimited = true)
+                refreshT9SyllableBar()
+            }
+            return
+        }
+        val head = runs[0]
+        val tail = runs.drop(1).joinToString("")
+        val syncedFull = head + tail
+        val localFull = t9DigitsFull()
+        // User typed ahead of a stale soft-split sync — keep the longer local buffer.
+        if (localFull.length > syncedFull.length && localFull.startsWith(syncedFull)) {
+            t9LastDigitPreedit = preedit
+            return
+        }
+        if (head == t9DigitBuffer.toString() &&
+            tail == t9TrailingDigits.toString() &&
+            runs.size == t9DigitRunCount
+        ) {
+            t9LastDigitPreedit = preedit
+            return
+        }
         t9DigitBuffer.clear()
-        t9DigitBuffer.append(digits)
+        t9DigitBuffer.append(head)
+        t9TrailingDigits.clear()
+        t9TrailingDigits.append(tail)
+        t9DigitRunCount = runs.size
+        t9LastDigitPreedit = preedit
         refreshT9SyllableBar()
     }
 
     /** Clear local T9 state when opening Symbol/picker without leaving KeyboardWindow layout name. */
     fun clearT9Composing() {
-        t9DigitBuffer.clear()
+        clearT9DigitState(clearHardDelimited = true)
         t9SyllableBar.clear()
     }
 
@@ -558,18 +628,30 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private fun refreshT9SyllableBar() {
         if (currentKeyboardName != T9Keyboard.Name) return
-        t9SyllableBar.update(T9SyllableIndex.matchActiveSegment(t9DigitBuffer.toString()))
+        t9SyllableBar.update(T9SyllableIndex.matchActiveSegment(t9DigitsForSyllableMatch()))
     }
 
     private fun trackT9Key(action: KeyAction) {
+        if (t9PickInFlight) return
         when (action) {
             is FcitxKeyAction -> {
                 val act = action.act
                 if (act.length == 1 && act[0] in '2'..'9') {
+                    // Fresh digit after empty 分词：允许软拼（否则 sticky hard 会让 66 出不了 mo）。
+                    if (t9DigitsFull().isEmpty()) {
+                        t9HardDelimited = false
+                    }
+                    // Live typing merges soft-delimited runs back into one continuous buffer.
+                    if (t9TrailingDigits.isNotEmpty() && !t9HardDelimited) {
+                        t9DigitBuffer.append(t9TrailingDigits)
+                        t9TrailingDigits.clear()
+                    }
                     t9DigitBuffer.append(act[0])
+                    t9DigitRunCount = 1
                     refreshT9SyllableBar()
                 } else if (act == "1" || act == "'") {
-                    t9DigitBuffer.clear()
+                    clearT9DigitState()
+                    t9HardDelimited = true
                     refreshT9SyllableBar()
                 } else if (act.length == 1 && act[0] in 'a'..'z') {
                     // Letter inject from 选音; buffer already adjusted by picker.
@@ -578,15 +660,26 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             is SymAction -> {
                 when (action.sym.sym) {
                     FcitxKeyMapping.FcitxKey_BackSpace -> {
-                        if (t9DigitBuffer.isNotEmpty()) {
-                            t9DigitBuffer.deleteAt(t9DigitBuffer.lastIndex)
-                            refreshT9SyllableBar()
+                        when {
+                            t9TrailingDigits.isNotEmpty() -> {
+                                t9TrailingDigits.deleteAt(t9TrailingDigits.lastIndex)
+                                if (t9TrailingDigits.isEmpty()) t9DigitRunCount = 1
+                                refreshT9SyllableBar()
+                            }
+                            t9DigitBuffer.isNotEmpty() -> {
+                                t9DigitBuffer.deleteAt(t9DigitBuffer.lastIndex)
+                                if (t9DigitBuffer.isEmpty()) {
+                                    t9DigitRunCount = 0
+                                    t9HardDelimited = false
+                                }
+                                refreshT9SyllableBar()
+                            }
                         }
                     }
                 }
             }
             is KeyAction.ResetAction -> {
-                t9DigitBuffer.clear()
+                clearT9DigitState(clearHardDelimited = true)
                 refreshT9SyllableBar()
             }
             else -> Unit
@@ -606,20 +699,33 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
      * after an apostrophe so they start the next syllable.
      */
     private fun onT9SyllablePicked(syl: String) {
-        val digits = t9DigitBuffer.toString()
-        if (digits.isEmpty()) return
+        if (t9PickInFlight) return
+        val full = t9DigitsFull()
+        if (full.isEmpty()) return
         val enc = T9SyllableIndex.encode(syl)
         if (enc.isEmpty()) return
+        val matchDigits = t9DigitsForSyllableMatch()
+        // Syllable must fit the 选音 window (may span soft-split runs, e.g. mo on 6|6).
+        if (!matchDigits.startsWith(enc) && enc != matchDigits && !enc.startsWith(matchDigits)) {
+            return
+        }
+        if (!full.startsWith(enc) && enc != full) {
+            // Picked a longer completion than typed (enc.startsWith(matchDigits)); treat as exact window.
+            if (!(enc.startsWith(matchDigits) && matchDigits.isNotEmpty())) return
+        }
         val remaining = when {
-            digits.startsWith(enc) && enc.length < digits.length -> digits.substring(enc.length)
-            enc.startsWith(digits) || enc == digits -> ""
+            full.startsWith(enc) && enc.length < full.length -> full.substring(enc.length)
+            enc.startsWith(matchDigits) || enc == full || enc == matchDigits ->
+                if (full.startsWith(enc)) full.substring(enc.length) else full.substring(matchDigits.length)
             else -> return
         }
-        val removeCount = digits.length
+        // Prefer last engine preedit span so soft spaces between runs are deleted too.
+        val removeCount = t9UnfinishedDigitSpanLength(t9LastDigitPreedit, full)
         t9PickInFlight = true
-        t9DigitBuffer.clear()
+        clearT9DigitState(clearHardDelimited = true)
         if (remaining.isNotEmpty()) {
             t9DigitBuffer.append(remaining)
+            t9DigitRunCount = 1
         }
         refreshT9SyllableBar()
         service.postFcitxJob {
@@ -638,9 +744,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 }
             } finally {
                 ContextCompat.getMainExecutor(service).execute {
-                    t9DigitBuffer.clear()
+                    clearT9DigitState(clearHardDelimited = true)
                     if (remaining.isNotEmpty()) {
                         t9DigitBuffer.append(remaining)
+                        t9DigitRunCount = 1
                     }
                     t9PickInFlight = false
                     refreshT9SyllableBar()
