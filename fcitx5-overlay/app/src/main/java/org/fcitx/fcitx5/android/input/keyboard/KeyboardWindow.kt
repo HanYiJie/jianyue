@@ -24,6 +24,7 @@ import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcastReceiver
+import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.dependency.fcitx
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
@@ -61,6 +62,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val popup: PopupComponent by manager.must()
     private val bar: KawaiiBarComponent by manager.must()
     private val returnKeyDrawable: ReturnKeyDrawableComponent by manager.must()
+    private val preeditState: PreeditEmptyStateComponent by manager.must()
+
+    /** Last known selection; fallback when InputConnection returns null text probes. */
+    private var selectionStart: Int = 0
+    private var selectionEnd: Int = 0
 
     companion object : EssentialWindow.Key
 
@@ -98,6 +104,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     /** Suppress preedit→buffer sync while 选音 injects letters/digits into the engine. */
     @Volatile
     private var t9PickInFlight = false
+
     private var t9Host: ConstraintLayout? = null
     private var textHost: View? = null
     private var numberHost: View? = null
@@ -342,6 +349,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     kb.onAttach()
                     kb.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
                     kb.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+                    refreshSendContentState()
                 }
                 return
             }
@@ -370,6 +378,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             kb.onAttach()
             kb.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             kb.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+            refreshSendContentState()
         }
         if (target == T9Keyboard.Name) {
             refreshT9SyllableBar()
@@ -399,6 +408,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     currentKeyboard?.let { kb ->
                         kb.onAttach()
                         kb.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+                        refreshSendContentState()
                     }
                     if (windowManager.isAttached(this)) {
                         notifyBarLayoutChanged()
@@ -445,6 +455,34 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             refreshT9SyllableBar()
         }
         currentKeyboard?.onPreeditEmptyStateUpdate(empty)
+        refreshSendContentState()
+    }
+
+    override fun onSelectionUpdate(start: Int, end: Int) {
+        selectionStart = start
+        selectionEnd = end
+        refreshSendContentState()
+    }
+
+    /** 发送键：输入框/预编辑无内容 → 灰；有内容 → 蓝. */
+    private fun refreshSendContentState() {
+        currentKeyboard?.onContentEmptyStateUpdate(preeditState.isEmpty && isEditorFieldEmpty())
+    }
+
+    /**
+     * Probe editor text; if InputConnection returns null (some WebViews/browsers),
+     * fall back to last selection indices.
+     */
+    private fun isEditorFieldEmpty(): Boolean {
+        val ic = service.currentInputConnection
+        if (ic != null) {
+            val before = ic.getTextBeforeCursor(64, 0)
+            val after = ic.getTextAfterCursor(64, 0)
+            if (before != null || after != null) {
+                return before.isNullOrEmpty() && after.isNullOrEmpty()
+            }
+        }
+        return selectionStart <= 0 && selectionEnd <= 0
     }
 
     /**
@@ -497,6 +535,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.keyActionListener = keyActionListener
             it.popupActionListener = popupActionListener
             it.onAttach()
+            refreshSendContentState()
         }
         notifyBarLayoutChanged()
     }

@@ -240,6 +240,10 @@ class TextKeyboard(
         updateCapsButtonAppearance()
     }
 
+    override fun onContentEmptyStateUpdate(empty: Boolean) {
+        `return`.setSendActive(!empty)
+    }
+
     override fun onAttach() {
         capsState = CapsState.None
         preeditEmpty = true
@@ -250,6 +254,8 @@ class TextKeyboard(
         val chinese = isChineseFullMode()
         updateLangSwitch(chineseActive = chinese)
         applyFullKeySpaceLabel(chinese = chinese, imeLabel = null)
+        // Default gray until KeyboardWindow reports content.
+        `return`.setSendActive(false)
     }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
@@ -498,7 +504,8 @@ class WeChatReturnKey(
         textSize = 16f,
         textStyle = Typeface.BOLD,
         percentWidth = percentWidth,
-        variant = Variant.Accent,
+        // Start gray; turns accent blue when editor/preedit has content.
+        variant = Variant.Alternative,
         border = Border.Special,
         viewId = R.id.button_return,
         soundEffect = InputFeedbacks.SoundEffect.Return,

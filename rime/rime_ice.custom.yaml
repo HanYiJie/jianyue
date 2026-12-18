@@ -2,11 +2,11 @@ patch:
   "schema/name": 雾凇拼音
   # BEGIN_JIANYUE_AUTOCORRECT
   "speller/algebra/+":
-    - derive/([zcs])h(a|e|i|u|ai|ei|an|en|ou|uo|ua|un|ui|uan|uai|uang|ang|eng|ong)$/h$1$2/  # hzi → zhi
-    - derive/([zcs])h([aeiu])$/$1$2h/  # zih → zhi
-    - derive/^([wghk])ai$/$1ia/  # wia → wai
-    - derive/([wfghkz])ei$/$1ie/  # wie → wei
-    - derive/([jqx])ie$/$1ei/  # jei → jie
+    - derive/([zcs])h(a|e|i|u|ai|ei|an|en|ou|uo|ua|un|ui|uan|uai|uang|ang|eng|ong)$/h$1$2/
+    - derive/([zcs])h([aeiu])$/$1$2h/
+    - derive/^([wghk])ai$/$1ia/
+    - derive/([wfghkz])ei$/$1ie/
+    - derive/([jqx])ie$/$1ei/
     - derive/([rtypsdghklzcbnm])ao$/$1oa/
     - derive/([ypfm])ou$/$1uo/
     - derive/([wrtypsdfghklzcbnm])ang$/$1nag/
@@ -35,8 +35,20 @@ patch:
     - derive/([jqx])iong$/$1oing/
     - derive/([jqx])iong$/$1iogn/
     - derive/([jqx])iong$/$1oign/
-    - derive/([rtsdghkzc])o(u|ng)$/$1o/ # do → dou|dong
-    - derive/(.+)ong$/$1on/ # lon → long
-    - derive/([tl])eng$/$1en/ # ten → teng
-    - derive/([qwrtypsdfghjklzxcbnm])([aeio])ng$/$1ng/ # lng → lang、leng、ling、long
+    - derive/([rtsdghkzc])o(u|ng)$/$1o/
+    - derive/(.+)ong$/$1on/
+    - derive/([tl])eng$/$1en/
+    - derive/([qwrtypsdfghjklzxcbnm])([aeio])ng$/$1ng/
+    - derive/([aeiou])ng$/$1gn/
+    - derive/([dtngkhrzcs])o(u|ng)$/$1o/
+    - derive/ong$/on/
+    - derive/ao$/oa/
+    - derive/([iu])a(o|ng?)$/a$1$2/
+    - derive/^([nl])ve$/$1ue/
+    - derive/^([jqxy])u/$1v/
+    - derive/un$/uen/
+    - derive/ui$/uei/
+    - derive/iu$/iou/
+    - derive/^([nl])ue$/$1ve/
+    - derive/^([jqxy])v/$1u/
   # END_JIANYUE_AUTOCORRECT

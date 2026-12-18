@@ -109,6 +109,14 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         isDuplicateParentStateEnabled = true
     }
 
+    /** Current fill color; Return/Accent keys may swap gray ↔ blue at runtime. */
+    @ColorInt
+    private var fillColor: Int = when (def.variant) {
+        Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
+        Variant.Alternative -> theme.altKeyBackgroundColor
+        Variant.Accent -> theme.accentKeyBackgroundColor
+    }
+
     init {
         // trigger setEnabled(true)
         isEnabled = true
@@ -119,20 +127,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         }
         // key border
         if ((bordered && def.border != Border.Off) || def.border == Border.On) {
-            val bkgColor = when (def.variant) {
-                Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
-                Variant.Alternative -> theme.altKeyBackgroundColor
-                Variant.Accent -> theme.accentKeyBackgroundColor
-            }
-            val borderOrShadowWidth = dp(1)
-            // background: key border
-            appearanceView.background = if (borderStroke) borderedKeyBackgroundDrawable(
-                bkgColor, theme.keyShadowColor,
-                radius, borderOrShadowWidth, hMargin, vMargin
-            ) else shadowedKeyBackgroundDrawable(
-                bkgColor, theme.keyShadowColor,
-                radius, borderOrShadowWidth, hMargin, vMargin
-            )
+            applyFillBackground(fillColor)
             // foreground: press highlight or ripple
             setupPressHighlight()
         } else {
@@ -143,6 +138,43 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             }
         }
         add(appearanceView, lParams(matchParent, matchParent))
+    }
+
+    /** Rebuild key fill (used by 发送：empty=gray, content=blue). */
+    fun setKeyBackgroundColor(@ColorInt color: Int) {
+        if (fillColor == color) return
+        fillColor = color
+        if ((bordered && def.border != Border.Off) || def.border == Border.On) {
+            applyFillBackground(color)
+            return
+        }
+        if (def.viewId == R.id.button_return && width > 0 && height > 0) {
+            applyReturnOvalBackground(width, height, color)
+        }
+    }
+
+    private fun applyFillBackground(@ColorInt color: Int) {
+        val borderOrShadowWidth = dp(1)
+        appearanceView.background = if (borderStroke) borderedKeyBackgroundDrawable(
+            color, theme.keyShadowColor,
+            radius, borderOrShadowWidth, hMargin, vMargin
+        ) else shadowedKeyBackgroundDrawable(
+            color, theme.keyShadowColor,
+            radius, borderOrShadowWidth, hMargin, vMargin
+        )
+    }
+
+    private fun applyReturnOvalBackground(w: Int, h: Int, @ColorInt color: Int) {
+        val drawableSize = min(min(w, h), dp(35))
+        val hInset = (w - drawableSize) / 2
+        val vInset = (h - drawableSize) / 2
+        appearanceView.background = insetOvalDrawable(hInset, vInset, color)
+        appearanceView.padding = 0
+        setupPressHighlight(
+            insetOvalDrawable(
+                hInset, vInset, if (rippled) Color.WHITE else theme.keyPressHighlightColor
+            )
+        )
     }
 
     private fun setupPressHighlight(mask: Drawable? = null) {
@@ -231,18 +263,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 )
             }
             R.id.button_return -> {
-                val drawableSize = min(min(w, h), dp(35))
-                val hInset = (w - drawableSize) / 2
-                val vInset = (h - drawableSize) / 2
-                appearanceView.background = insetOvalDrawable(
-                    hInset, vInset, theme.accentKeyBackgroundColor
-                )
-                appearanceView.padding = 0
-                setupPressHighlight(
-                    insetOvalDrawable(
-                        hInset, vInset, if (rippled) Color.WHITE else theme.keyPressHighlightColor
-                    )
-                )
+                applyReturnOvalBackground(w, h, fillColor)
             }
         }
     }
@@ -274,6 +295,17 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
             add(mainText, lParams(wrapContent, wrapContent) {
                 centerInParent()
             })
+        }
+    }
+
+    /** 发送键：无内容淡灰，有内容跟主题 accent（Soft Glass = 微信感蓝）. */
+    fun setSendActive(active: Boolean) {
+        if (active) {
+            setKeyBackgroundColor(theme.accentKeyBackgroundColor)
+            mainText.setTextColor(theme.accentKeyTextColor)
+        } else {
+            setKeyBackgroundColor(theme.sendIdleBackgroundColor())
+            mainText.setTextColor(theme.sendIdleForegroundColor())
         }
     }
 }
@@ -469,6 +501,30 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
             })
         }
     }
+
+    /** 数字/符号回车：无内容淡灰，有内容 accent. */
+    fun setSendActive(active: Boolean) {
+        if (active) {
+            setKeyBackgroundColor(theme.accentKeyBackgroundColor)
+            img.imageTintList = ColorStateList.valueOf(theme.accentKeyTextColor)
+        } else {
+            setKeyBackgroundColor(theme.sendIdleBackgroundColor())
+            img.imageTintList = ColorStateList.valueOf(theme.sendIdleForegroundColor())
+        }
+    }
+}
+
+/** Soft Glass 发送空态用略深淡灰；其它主题回落 alt. */
+private fun Theme.sendIdleBackgroundColor(): Int = when {
+    name.startsWith("SoftGlass") && !isDark -> 0xffCDD5E2.toInt()
+    name.startsWith("SoftGlass") && isDark -> 0xff4A5568.toInt()
+    else -> altKeyBackgroundColor
+}
+
+private fun Theme.sendIdleForegroundColor(): Int = when {
+    name.startsWith("SoftGlass") && !isDark -> 0xff6B7280.toInt()
+    name.startsWith("SoftGlass") && isDark -> 0xffE5E7EB.toInt()
+    else -> altKeyTextColor
 }
 
 private fun ImageView.configure(theme: Theme, @DrawableRes src: Int, variant: Variant) = apply {

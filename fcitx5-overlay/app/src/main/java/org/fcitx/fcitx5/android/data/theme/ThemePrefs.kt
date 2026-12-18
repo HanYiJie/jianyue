@@ -9,7 +9,6 @@ import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.content.edit
-import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceCategory
@@ -127,8 +126,9 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
      * When [followSystemDayNightTheme] is disabled, this theme is used.
      * This is effectively an internal preference which does not need UI.
      */
+    // Keys bumped so existing installs pick Soft Glass as the new default.
     val normalModeTheme = ManagedThemePreference(
-        sharedPreferences, "normal_mode_theme", ThemeManager.DefaultTheme
+        sharedPreferences, "normal_mode_theme_jianyue_glass", ThemeManager.DefaultTheme
     ).also {
         it.register()
     }
@@ -142,16 +142,16 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
 
     val lightModeTheme = themePreference(
         R.string.light_mode_theme,
-        "light_mode_theme",
-        if (BuildConfig.DEBUG) ThemePreset.MaterialLight else ThemePreset.PixelLight,
+        "light_mode_theme_jianyue_glass",
+        ThemePreset.SoftGlassLight,
         enableUiOn = {
             followSystemDayNightTheme.getValue()
         })
 
     val darkModeTheme = themePreference(
         R.string.dark_mode_theme,
-        "dark_mode_theme",
-        if (BuildConfig.DEBUG) ThemePreset.MaterialDark else ThemePreset.PixelDark,
+        "dark_mode_theme_jianyue_glass",
+        ThemePreset.SoftGlassDark,
         enableUiOn = {
             followSystemDayNightTheme.getValue()
         })

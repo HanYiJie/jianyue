@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>发送键蓝色候选</title>
+  <style>
+    :root {
+      --bg: #E7ECF4;
+      --idle: #CDD5E2;
+      --idle-ink: #6B7280;
+      --ink: #111827;
+      --mute: #6B7280;
+      --shadow: #B8C4D8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 20px 40px;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, #f4f7fc 0%, transparent 55%),
+        linear-gradient(180deg, #d5dce8 0%, #c8d0de 100%);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 650;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+    .sub {
+      margin: 0 0 22px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--mute);
+    }
+    .grid {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: rgba(255,255,255,.72);
+      border: 1px solid rgba(28,36,51,.08);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(28,36,51,.08);
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(28,36,51,.12); }
+    .card.selected {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59,130,246,.28), 0 12px 28px rgba(28,36,51,.12);
+    }
+    .label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .hex { font-weight: 500; color: var(--mute); font-variant-numeric: tabular-nums; }
+    .board {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1fr 56px;
+      gap: 6px;
+      min-height: 120px;
+    }
+    .keys {
+      display: grid;
+      grid-template-rows: 36px 1fr;
+      gap: 6px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+    .key {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 0 var(--shadow);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #9ca3af;
+    }
+    .side {
+      display: grid;
+      grid-template-rows: 36px 1fr;
+      gap: 6px;
+    }
+    .alt {
+      background: #C5D0E3;
+      border-radius: 8px;
+      box-shadow: 0 1px 0 var(--shadow);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1F2937;
+    }
+    .send {
+      border-radius: 8px;
+      box-shadow: 0 1px 0 var(--shadow);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .mini {
+      height: 36px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 1px 0 var(--shadow);
+    }
+    .mini.idle { background: var(--idle); color: var(--idle-ink); }
+    .mini.active { color: #fff; }
+    .note {
+      margin: 8px 0 0;
+      font-size: 11px;
+      color: var(--mute);
+      line-height: 1.4;
+    }
+    .pick {
+      position: sticky;
+      bottom: 16px;
+      max-width: 720px;
+      margin: 22px auto 0;
+      background: rgba(255,255,255,.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(28,36,51,.1);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(28,36,51,.12);
+      font-size: 13px;
+    }
+    .pick strong { font-variant-numeric: tabular-nums; }
+    .dot {
+      width: 18px; height: 18px; border-radius: 5px;
+      border: 1px solid rgba(0,0,0,.08);
+      display: inline-block;
+      vertical-align: -3px;
+      margin-right: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>发送键 · 蓝色候选</h1>
+  <p class="sub">空态统一淡灰 #D8DEE8 · 点选一个有内容时的天蓝</p>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="pick" id="pick">
+    <div><span class="dot" id="pickDot"></span>当前选中：<strong id="pickName">—</strong> · <strong id="pickHex">—</strong></div>
+    <div style="color:var(--mute)">告诉我编号或色值即可</div>
+  </div>
+
+  <script>
+    const options = [
+      { id: "A", name: "清水天蓝", hex: "#5BB8FF", note: "当前款，干净偏亮" },
+      { id: "B", name: "微信感蓝", hex: "#4EA1FF", note: "更接近聊天发送键" },
+      { id: "C", name: "晴空蓝", hex: "#3DA9FC", note: "饱和更高，更醒目" },
+      { id: "D", name: "冰川蓝", hex: "#6EC6FF", note: "更浅更柔，偏玻璃感" },
+      { id: "E", name: "青天蓝", hex: "#4FC3F7", note: "略偏青，夏天感" },
+      { id: "F", name: "雾蓝", hex: "#7AA8FF", note: "更淡紫蓝， Soft Glass 旧暗色" },
+    ];
+
+    const grid = document.getElementById("grid");
+    let selected = "A";
+
+    function render() {
+      grid.innerHTML = options.map(o => `
+        <article class="card ${selected === o.id ? "selected" : ""}" data-id="${o.id}">
+          <div class="label"><span>${o.id}. ${o.name}</span><span class="hex">${o.hex}</span></div>
+          <div class="board">
+            <div class="keys">
+              <div class="row">
+                <div class="key">ABC</div><div class="key">DEF</div><div class="key">GHI</div>
+              </div>
+              <div class="key" style="opacity:.55">…</div>
+            </div>
+            <div class="side">
+              <div class="alt">重输</div>
+              <div class="send" style="background:${o.hex}">发送</div>
+            </div>
+          </div>
+          <div class="pair">
+            <div class="mini idle">空</div>
+            <div class="mini active" style="background:${o.hex}">有</div>
+          </div>
+          <p class="note">${o.note}</p>
+        </article>
+      `).join("");
+
+      const cur = options.find(x => x.id === selected);
+      document.getElementById("pickName").textContent = cur.name;
+      document.getElementById("pickHex").textContent = cur.hex;
+      document.getElementById("pickDot").style.background = cur.hex;
+
+      grid.querySelectorAll(".card").forEach(card => {
+        card.addEventListener("click", () => {
+          selected = card.dataset.id;
+          render();
+        });
+      });
+    }
+    render();
+  </script>
+</body>
+</html>

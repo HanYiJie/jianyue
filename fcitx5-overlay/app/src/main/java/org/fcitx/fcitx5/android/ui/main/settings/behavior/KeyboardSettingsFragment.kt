@@ -8,7 +8,6 @@ import android.os.Bundle
 import androidx.annotation.Keep
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
@@ -16,12 +15,10 @@ import org.fcitx.fcitx5.android.core.deployRime
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
+import org.fcitx.fcitx5.android.data.rime.PinyinAutoCorrectRules
 import org.fcitx.fcitx5.android.data.rime.RimePinyinAutoCorrect
 import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
-import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
-import org.fcitx.fcitx5.android.utils.addPreference
-import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import org.fcitx.fcitx5.android.utils.toast
 
 class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().keyboard) {
@@ -30,42 +27,37 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
 
     @Keep
     private val pinyinAutoCorrectListener =
-        ManagedPreference.OnChangeListener<Boolean> { _, enabled ->
-            applyAutoCorrect(enabled, notify = true)
+        ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+            applyAutoCorrect(notify = true)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppPrefs.getInstance().keyboard.pinyinAutoCorrect
-            .registerOnChangeListener(pinyinAutoCorrectListener)
+        val kb = AppPrefs.getInstance().keyboard
+        kb.pinyinAutoCorrect.registerOnChangeListener(pinyinAutoCorrectListener)
+        kb.pinyinAutoCorrectFull.registerOnChangeListener(pinyinAutoCorrectListener)
     }
 
     override fun onDestroy() {
-        AppPrefs.getInstance().keyboard.pinyinAutoCorrect
-            .unregisterOnChangeListener(pinyinAutoCorrectListener)
+        val kb = AppPrefs.getInstance().keyboard
+        kb.pinyinAutoCorrect.unregisterOnChangeListener(pinyinAutoCorrectListener)
+        kb.pinyinAutoCorrectFull.unregisterOnChangeListener(pinyinAutoCorrectListener)
         super.onDestroy()
     }
 
-    override fun onPreferenceUiCreated(screen: PreferenceScreen) {
-        screen.addPreference(
-            R.string.pinyin_auto_correct_rules,
-            R.string.pinyin_auto_correct_rules_summary
-        ) {
-            navigateWithAnim(SettingsRoute.PinyinAutoCorrectRules)
-        }
-    }
-
-    private fun applyAutoCorrect(enabled: Boolean, notify: Boolean) {
+    private fun applyAutoCorrect(notify: Boolean) {
+        val kb = AppPrefs.getInstance().keyboard
+        val enabled = kb.pinyinAutoCorrect.getValue()
         lifecycleScope.withLoadingDialog(requireContext()) {
             val result = withContext(Dispatchers.IO) {
-                RimePinyinAutoCorrect.apply(enabled)
+                RimePinyinAutoCorrect.apply(enabled, PinyinAutoCorrectRules.loadActive())
             }
             when (result) {
                 RimePinyinAutoCorrect.Result.NoRimeData -> {
-                    // Revert toggle so the switch doesn't stay ON while rules never applied.
-                    val pref = AppPrefs.getInstance().keyboard.pinyinAutoCorrect
+                    // Revert master toggle so the switch doesn't stay ON while rules never applied.
+                    val pref = kb.pinyinAutoCorrect
                     pref.unregisterOnChangeListener(pinyinAutoCorrectListener)
-                    pref.setValue(!enabled)
+                    pref.setValue(false)
                     pref.registerOnChangeListener(pinyinAutoCorrectListener)
                     if (notify) requireContext().toast(R.string.pinyin_auto_correct_no_rime)
                 }

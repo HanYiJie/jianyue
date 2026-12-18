@@ -362,8 +362,12 @@ class T9Keyboard(
             R.drawable.ic_baseline_done_24 -> "完成"
             R.drawable.ic_baseline_arrow_forward_24 -> "前往"
             R.drawable.ic_baseline_keyboard_tab_24 -> "下一项"
-            else -> "发送"
+            else -> "前往"
         }
+    }
+
+    override fun onContentEmptyStateUpdate(empty: Boolean) {
+        `return`.setSendActive(!empty)
     }
 
     override fun onAttach() {
@@ -372,6 +376,8 @@ class T9Keyboard(
         // 再次锁定：ABC 居中、数字右上角（避免标点位置偏好改回「底部」）.
         forceCornerDigitHints()
         setupSpaceMicWithCornerZero()
+        // Default gray until KeyboardWindow reports content.
+        `return`.setSendActive(false)
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
@@ -520,7 +526,8 @@ class T9SendKey(
         textSize = 18f,
         textStyle = Typeface.BOLD,
         percentWidth = percentWidth,
-        variant = Variant.Accent,
+        // Start gray; turns accent blue when editor/preedit has content.
+        variant = Variant.Alternative,
         border = Border.Special,
         viewId = R.id.button_return,
         soundEffect = InputFeedbacks.SoundEffect.Return,

@@ -4,98 +4,49 @@
  */
 package org.fcitx.fcitx5.android.data.rime
 
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.utils.appContext
 import timber.log.Timber
-import java.io.File
 
 /**
- * User-editable 雾凇拼音自动纠错 rules (RIME `derive/...` lines, without the leading `- `).
+ * Built-in 拼音自动纠错 rules (RIME `derive/...` lines) shipped in assets.
+ *
+ * Default (= basic): sections 1–2 only (手滑 + 正字法/vu).
+ * Full: all sections including 模糊音 + 邻键 (~1300 rules).
  */
 object PinyinAutoCorrectRules {
 
     private const val ASSET_RULES = "jianyue/pinyin_autocorrect_rules.yaml"
 
-    private val file: File
-        get() = File(appContext.filesDir, "jianyue/pinyin_autocorrect_rules.txt")
-
-    /** Simple form: derive/^correct$/typo/ */
-    private val simpleRule =
-        Regex("""^derive/\^([a-z]+)\$/([a-z]+)/\s*(?:#\s*(.*))?$""", RegexOption.IGNORE_CASE)
-
-    fun load(): List<String> {
-        val f = file
-        if (!f.isFile) {
-            val defaults = loadDefaults()
-            save(defaults)
-            return defaults
-        }
-        return f.readLines()
-            .map { it.trim() }
-            .map { it.removePrefix("- ").trim() }
-            .filter { it.startsWith("derive/") }
+    /** Load rules according to the「完整纠错」toggle. */
+    fun loadActive(): List<String> {
+        val full = AppPrefs.getInstance().keyboard.pinyinAutoCorrectFull.getValue()
+        return loadBundled(full = full)
     }
 
-    fun save(rules: List<String>) {
-        val normalized = rules
-            .map { it.trim().removePrefix("- ").trim() }
-            .filter { it.startsWith("derive/") }
-        file.parentFile?.mkdirs()
-        file.writeText(normalized.joinToString("\n", postfix = "\n"))
-    }
-
-    fun loadDefaults(): List<String> {
+    /**
+     * @param full when false, keep only sections before `# ===== 3.` (手滑+正字法).
+     */
+    fun loadBundled(full: Boolean = false): List<String> {
         return try {
             appContext.assets.open(ASSET_RULES).bufferedReader().use { reader ->
-                reader.lineSequence()
-                    .map { it.trim().removePrefix("- ").trim() }
-                    .filter { it.startsWith("derive/") }
-                    .toList()
+                var include = true
+                reader.lineSequence().mapNotNull { raw ->
+                    val line = raw.trim()
+                    if (line.startsWith("# =====")) {
+                        // Sections 3+ are optional / noisy; skip unless full.
+                        val section = line.removePrefix("# =====").trim().take(1).toIntOrNull()
+                        include = full || section == null || section <= 2
+                        return@mapNotNull null
+                    }
+                    if (!include) return@mapNotNull null
+                    val rule = line.removePrefix("- ").trim()
+                    rule.takeIf { it.startsWith("derive/") }
+                }.toList()
             }
         } catch (e: Exception) {
-            Timber.e(e, "Failed to load default auto-correct rules")
+            Timber.e(e, "Failed to load bundled auto-correct rules")
             emptyList()
         }
-    }
-
-    fun resetToDefaults(): List<String> {
-        val defaults = loadDefaults()
-        save(defaults)
-        return defaults
-    }
-
-    /** Build a simple typo→correct rule for RIME algebra. */
-    fun fromPair(typo: String, correct: String, comment: Boolean = true): String {
-        val t = typo.trim().lowercase()
-        val c = correct.trim().lowercase()
-        require(t.matches(Regex("[a-z]+")) && c.matches(Regex("[a-z]+"))) {
-            "typo/correct must be lowercase pinyin letters"
-        }
-        return if (comment) "derive/^$c$/$t/  # $t → $c" else "derive/^$c$/$t/"
-    }
-
-    fun parseSimple(raw: String): Pair<String, String>? {
-        val m = simpleRule.matchEntire(raw.trim().removePrefix("- ").trim()) ?: return null
-        // group1 = correct, group2 = typo
-        return m.groupValues[2] to m.groupValues[1]
-    }
-
-    /** Display label for list UI. */
-    fun displayLabel(raw: String): String {
-        val line = raw.trim().removePrefix("- ").trim()
-        val comment = line.substringAfter("#", missingDelimiterValue = "").trim()
-        if (comment.contains("→") || comment.contains("->")) {
-            return comment.replace("->", "→")
-        }
-        parseSimple(line)?.let { (typo, correct) ->
-            return "$typo → $correct"
-        }
-        return line.removePrefix("derive/").take(40).let {
-            if (it.length >= 40) "$it…" else it
-        }
-    }
-
-    fun isValidDerive(raw: String): Boolean {
-        val line = raw.trim().removePrefix("- ").trim()
-        return line.startsWith("derive/") && line.count { it == '/' } >= 3
     }
 }

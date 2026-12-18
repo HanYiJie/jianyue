@@ -524,4 +524,12 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
+    /**
+     * Called when editor+preedit content emptiness changes.
+     * Used by 发送键：empty → gray, has content → blue.
+     */
+    open fun onContentEmptyStateUpdate(empty: Boolean) {
+        // do nothing by default
+    }
+
 }

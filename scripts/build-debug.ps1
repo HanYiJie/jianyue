@@ -52,9 +52,14 @@ try {
     $releaseDir = Join-Path $repoRoot "release"
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
     $dest = Join-Path $releaseDir "jianyue-app-arm64-debug.apk"
-    Copy-Item $apk.FullName $dest -Force
     Write-Host "APK: $($apk.FullName)"
-    Write-Host "Copied to: $dest"
+    try {
+        Copy-Item $apk.FullName $dest -Force -ErrorAction Stop
+        Write-Host "Copied to: $dest"
+    } catch {
+        Write-Warning "Could not copy to release/ (file may be locked): $($_.Exception.Message)"
+        Write-Host "Install from build output instead: $($apk.FullName)"
+    }
 }
 finally {
     Pop-Location

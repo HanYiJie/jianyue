@@ -88,6 +88,15 @@ class NumberKeyboard(
         `return`.img.imageResource = returnDrawable
     }
 
+    override fun onContentEmptyStateUpdate(empty: Boolean) {
+        `return`.setSendActive(!empty)
+    }
+
+    override fun onAttach() {
+        super.onAttach()
+        `return`.setSendActive(false)
+    }
+
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         super.onInputMethodUpdate(ime)
     }

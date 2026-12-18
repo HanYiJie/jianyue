@@ -9,7 +9,7 @@ import timber.log.Timber
 import java.io.File
 
 /**
- * Syncs the in-app「拼音自动纠错」preference + user rules into RIME user data:
+ * Syncs the in-app「拼音自动纠错」toggle + bundled rules into RIME user data:
  * - strips inline auto-correct rules from [rime_ice.schema.yaml] (legacy installs)
  * - writes/clears `speller/algebra/+` in [rime_ice.custom.yaml]
  *
@@ -31,7 +31,7 @@ object RimePinyinAutoCorrect {
             return File(base, "data/rime")
         }
 
-    fun apply(enabled: Boolean, rules: List<String> = PinyinAutoCorrectRules.load()): Result {
+    fun apply(enabled: Boolean, rules: List<String> = PinyinAutoCorrectRules.loadActive()): Result {
         val dir = rimeDir
         if (dir == null || !dir.isDirectory) {
             Timber.w("RIME data dir missing; skip auto-correct sync")

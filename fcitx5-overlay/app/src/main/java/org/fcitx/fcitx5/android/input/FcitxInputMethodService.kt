@@ -65,6 +65,7 @@ import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
+import org.fcitx.fcitx5.android.data.rime.PinyinAutoCorrectRules
 import org.fcitx.fcitx5.android.data.rime.RimePinyinAutoCorrect
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
@@ -234,7 +235,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             var result = RimePinyinAutoCorrect.Result.NoRimeData
             repeat(4) { attempt ->
                 result = withContext(Dispatchers.IO) {
-                    RimePinyinAutoCorrect.apply(enabled)
+                    RimePinyinAutoCorrect.apply(enabled, PinyinAutoCorrectRules.loadActive())
                 }
                 if (result != RimePinyinAutoCorrect.Result.NoRimeData) return@repeat
                 if (attempt < 3) delay(1000L * (attempt + 1))

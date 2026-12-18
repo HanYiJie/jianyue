@@ -171,6 +171,14 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             true,
             summary = R.string.pinyin_auto_correct_summary
         )
+        /** Extra fuzzy + neighbor-key rules (~1300); off by default for faster deploy. */
+        val pinyinAutoCorrectFull = switch(
+            R.string.pinyin_auto_correct_full,
+            "pinyin_auto_correct_full",
+            false,
+            summary = R.string.pinyin_auto_correct_full_summary,
+            enableUiOn = { pinyinAutoCorrect.getValue() }
+        )
         val keepLettersUppercase = switch(
             R.string.keep_keyboard_letters_uppercase,
             "keep_keyboard_letters_uppercase",
