@@ -1,7 +1,6 @@
 ﻿.DS_Store
 Thumbs.db
 *.apk
-!release/*.apk
 *.ap_
 local.properties
 .idea/
@@ -22,3 +21,8 @@ local.properties
 tmp_*
 tmp_ui/
 
+# Build outputs & debug screenshots stay local; ship APKs via GitHub Releases
+/release/*.apk
+/release/*.png
+/release/t9_hint_check.py
+/release/_*

@@ -65,9 +65,13 @@ fcitxComponent {
         "libime",
         "fcitx5-chinese-addons"
     )
-    // exclude (delete immediately after install) tables that nobody would use
-    excludeFiles = listOf("cangjie", "erbi", "qxm", "wanfeng").map {
-        "usr/share/fcitx5/inputmethod/$it.conf"
+    // JianYue is pinyin/T9-first: drop shape-based table IMs (五笔/郑码等) to shrink APK.
+    excludeFiles = buildList {
+        val unusedTables = listOf("cangjie", "erbi", "qxm", "wanfeng", "wbpy", "wbx", "zrm", "db")
+        unusedTables.forEach {
+            add("usr/share/fcitx5/inputmethod/$it.conf")
+            add("usr/share/fcitx5/table/$it.main.dict")
+        }
     }
     installPrebuiltAssets = true
 }
