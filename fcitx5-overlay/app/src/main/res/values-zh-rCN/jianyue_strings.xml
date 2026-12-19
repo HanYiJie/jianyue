@@ -2,4 +2,17 @@
 <resources>
     <string name="jianyue_category_engine">引擎 · Fcitx</string>
     <string name="jianyue_category_android">外观与输入 · Android</string>
+
+    <string name="jianyue_check_update">检查更新</string>
+    <string name="jianyue_check_update_summary">从 GitHub Releases 获取</string>
+    <string name="jianyue_checking_update">正在检查更新…</string>
+    <string name="jianyue_update_up_to_date">已是最新版本（%1$s）。</string>
+    <string name="jianyue_update_available">发现新版本。\n当前：%1$s\n最新：%2$s</string>
+    <string name="jianyue_update_no_apk">已发布 %1$s，但 Release 中没有可安装的 APK。</string>
+    <string name="jianyue_update_no_notes">暂无更新说明。</string>
+    <string name="jianyue_update_error">检查更新失败：%1$s</string>
+    <string name="jianyue_download_install">下载并安装</string>
+    <string name="jianyue_open_release_page">打开发布页</string>
+    <string name="jianyue_downloading_update">正在下载更新…</string>
+    <string name="jianyue_allow_unknown_sources">请允许「简悦」安装未知应用，然后再点一次检查更新。</string>
 </resources>

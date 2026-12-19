@@ -2,4 +2,17 @@
 <resources>
     <string name="jianyue_category_engine">Engine · Fcitx</string>
     <string name="jianyue_category_android">Look &amp; Input · Android</string>
+
+    <string name="jianyue_check_update">Check for updates</string>
+    <string name="jianyue_check_update_summary">From GitHub Releases</string>
+    <string name="jianyue_checking_update">Checking for updates…</string>
+    <string name="jianyue_update_up_to_date">You are on the latest version (%1$s).</string>
+    <string name="jianyue_update_available">New version available.\nCurrent: %1$s\nLatest: %2$s</string>
+    <string name="jianyue_update_no_apk">Version %1$s is published, but no installable APK was attached to the Release.</string>
+    <string name="jianyue_update_no_notes">No release notes.</string>
+    <string name="jianyue_update_error">Update check failed: %1$s</string>
+    <string name="jianyue_download_install">Download &amp; install</string>
+    <string name="jianyue_open_release_page">Open release page</string>
+    <string name="jianyue_downloading_update">Downloading update…</string>
+    <string name="jianyue_allow_unknown_sources">Allow installing apps from JianYue, then tap Check for updates again.</string>
 </resources>
