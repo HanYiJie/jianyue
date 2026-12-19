@@ -1,10 +1,13 @@
-# docs / 工作笔记
+# 其它文档放哪
 
-本目录与 `design-demos/` 仅供设计与规则审阅，**不会打进 APK**。
+这些说明 **不会** 装进手机上的输入法，只是给看仓库的人用。
 
-| 路径 | 用途 |
-|------|------|
-| `pinyin_autocorrect_rules_*.yaml` | 纠错规则合并/审阅稿；正式规则在 `fcitx5-overlay/.../assets/jianyue/pinyin_autocorrect_rules.yaml` |
-| `../design-demos/` | Soft Glass / 发送键色卡等 HTML 预览 |
+| 文件 / 文件夹 | 给谁看 | 写什么 |
+|---------------|--------|--------|
+| [根目录 README](../README.md) | **普通使用者** | 怎么安装、九键怎么用、常见问题 |
+| [CHANGELOG](../CHANGELOG.md) | 普通使用者 | 最近更新了什么 |
+| [品牌说明](../brand/jianyue/BRAND.md) | 使用者 / 设计 | 名字、图标、颜色 |
+| `design-demos/` | 设计审阅 | 设置页方向稿、界面预览（网页） |
+| 本目录下的纠错 yaml | 规则整理 | 拼音纠错的草稿；手机里真正用的规则在安装包内 |
 
-安装与构建请看仓库根目录 `README.md` 与 `scripts/build-debug.ps1`。
+只会用手机安装的朋友：看根目录 **README** 和 **CHANGELOG** 即可。

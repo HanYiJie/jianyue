@@ -1,13 +1,13 @@
-# polish-log
+# 设计打磨记录
 
-## 2026-12-16 · settings B 定稿
-- 选定 B；定稿 `settings-B-final.html`
-- App：MainFragment 改为双卡首页 + 霜月主题色
-- 打磨：分类标题大写间距、图标霜月芯片、品牌条渐变
+给做界面/品牌的人看的备忘，普通用户不必读。日常使用说明见仓库根目录 README。
 
-## 2026-12-16 · settings-directions（主设置页）
-- 对照真机：保留 Fcitx/Android 条目，不编造新功能
-- A 只换霜月色；B 双卡；C 状态首页
+## 2026-12-19
 
-## 2026-12-16 · open-screens-directions（暂搁）
-- 用户改指主设置页后，打开引导三方向暂停
+- 九键：已选下划线、重输清空、不再顶栏多出拼音等，已写进面向用户的 README / 更新记录
+- Soft Glass 键盘与发送键灰蓝态保持
+
+## 2026-12-16 · 主设置页
+
+- 选定双卡首页（方向 B），定稿见 `settings-B-final.html`
+- 之后应用内主色从霜月紫收束到 Soft Glass
