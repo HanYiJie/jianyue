@@ -138,6 +138,77 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         composingText = FormattedText.Empty
     }
 
+    /**
+     * While T9 选音 reinjects keys, ClientPreedit briefly goes empty (reset/backspace)
+     * then rebuilds — that flashes the editor / 拼音栏. Hold updates and apply once.
+     */
+    @Volatile
+    private var t9SyllablePickComposingHold = false
+    private var t9SyllablePickComposingPending: FormattedText? = null
+    @Volatile
+    private var t9SyllablePickUiHold = false
+
+    /** Last local T9 拼音栏 text (选音/退格乐观); floating CandidatesView mirrors it. */
+    @Volatile
+    var t9LocalPreeditText: String = ""
+        private set
+
+    fun beginT9SyllablePickComposingHold(
+        optimisticPreedit: String = "",
+        confirmed: String = "",
+    ) {
+        t9SyllablePickComposingHold = true
+        // Must arm UI hold too — otherwise reset() empty preedit wipes the bar
+        // and underline only flashes on the optimistic frame.
+        t9SyllablePickUiHold = true
+        t9SyllablePickComposingPending = null
+        if (confirmed.isNotEmpty()) {
+            t9ConfirmedPinyin = confirmed
+        }
+        publishT9LocalPreedit(optimisticPreedit)
+    }
+
+    /** Publish local optimistic 拼音栏; mirror to floating CandidatesView only. */
+    fun publishT9LocalPreedit(text: String) {
+        t9LocalPreeditText = text
+        // Virtual keyboard already has PreeditComponent above the keys.
+        // Pushing here would show a second window at (0,0) = top-left of screen.
+        if (!inputDeviceMgr.isVirtualKeyboard) {
+            candidatesView?.onT9LocalPreedit(text)
+        }
+    }
+
+    fun endT9SyllablePickComposingHold() {
+        t9SyllablePickComposingHold = false
+        t9SyllablePickUiHold = false
+        // Keep t9LocalPreeditText — digit BS / confirmed underline still need it.
+        val pending = t9SyllablePickComposingPending
+        t9SyllablePickComposingPending = null
+        // Never apply Empty here — reset/backspace pending would wipe 选音 letters (ni).
+        if (pending != null && pending.isNotEmpty()) {
+            updateComposingText(pending)
+        }
+    }
+
+    fun isT9SyllablePickUiHold(): Boolean = t9SyllablePickUiHold
+
+    fun t9SyllablePickUiOptimistic(): FormattedText {
+        val t = t9LocalPreeditText
+        return if (t.isEmpty()) FormattedText.Empty
+        else FormattedText(arrayOf(t), intArrayOf(0), t.length)
+    }
+
+    /**
+     * After local T9 digit backspace, ignore engine preedit that still contains the
+     * deleted trailing keys until sync catches up.
+     */
+    @Volatile
+    var t9HoldPreeditToLocalDigits: Boolean = false
+
+    /** Local T9 选音 confirmed syllables (e.g. `ni'zhi`); empty = nothing to underline. */
+    @Volatile
+    var t9ConfirmedPinyin: String = ""
+
     private var cursorUpdateIndex: Int = 0
 
     private var highlightColor: Int = 0x66008577 // material_deep_teal_500 with alpha 0.4
@@ -328,7 +399,21 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 // T9 digit codes must not enter the editor composing span:
                 // rewriting them to pinyin changes length and breaks partial select
                 // (选完「好」还要再选一次). Pinyin is shown in PreeditUi instead.
-                updateComposingText(sanitizeT9ClientPreedit(event.data))
+                val sanitized = sanitizeT9ClientPreedit(event.data)
+                if (t9SyllablePickComposingHold) {
+                    // Defer until inject finishes — avoids editor flash on reset/backspace.
+                    // Keep last non-empty letter prefix; ignore Empty from mid-inject.
+                    if (sanitized.isNotEmpty()) {
+                        t9SyllablePickComposingPending = sanitized
+                    } else if (t9SyllablePickComposingPending == null) {
+                        t9SyllablePickComposingPending = sanitized
+                    }
+                } else if (t9HoldPreeditToLocalDigits) {
+                    // Digit BS owns composing/preedit until sync catches up —
+                    // ignore engine letter leftovers (e.g. lone `o` for key 6).
+                } else {
+                    updateComposingText(sanitized)
+                }
             }
             is FcitxEvent.DeleteSurroundingEvent -> {
                 val (before, after) = event.data
@@ -941,10 +1026,21 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    /**
+     * T9 digit codes must not enter the editor composing span (length rewrite breaks
+     * partial 选词). Keep any already-confirmed letter prefix (`hao'3322` → `hao`) so
+     * WebView apps (e.g. 小黑盒) are not thrashed by setComposingText("") on every
+     * remaining digit during 选音 inject — that lag + cascade commit feels like
+     * 「卡一下然后一堆都选上」.
+     */
     private fun sanitizeT9ClientPreedit(text: FormattedText): FormattedText {
         val raw = text.toString()
-        if (raw.any { it in '2'..'9' }) return FormattedText.Empty
-        return text
+        if (raw.none { it in '2'..'9' }) return text
+        val cut = raw.indexOfFirst { it in '2'..'9' }
+        if (cut <= 0) return FormattedText.Empty
+        val letters = raw.substring(0, cut).trimEnd('\'', ' ')
+        if (letters.isEmpty() || letters.any { it in '2'..'9' }) return FormattedText.Empty
+        return FormattedText(arrayOf(letters), intArrayOf(0), letters.length)
     }
 
     // because setComposingText(text, cursor) can only put cursor at end of composing,
@@ -1014,6 +1110,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         composing.clear()
         composingText = FormattedText.Empty
         ic.finishComposingText()
+    }
+
+    /** Drop composing without committing (unlike finishComposing). */
+    fun discardComposingText() {
+        val ic = currentInputConnection ?: return
+        composing.clear()
+        composingText = FormattedText.Empty
+        t9HoldPreeditToLocalDigits = false
+        t9ConfirmedPinyin = ""
+        publishT9LocalPreedit("")
+        ic.setComposingText("", 1)
     }
 
     @SuppressLint("RestrictedApi")

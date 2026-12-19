@@ -123,9 +123,13 @@ class CommonKeyActionListener :
                             val digitComposing = raw.any { it in '2'..'9' }
                             when {
                                 // T9: preedit shows pinyin, but RIME Return = commit_raw_input.
+                                // Commit the pinyin hint (user preference) instead of 上屏首选.
                                 onT9 && digitComposing -> {
                                     val hint = T9SyllableIndex.toPinyinHint(raw)
                                     reset()
+                                    ContextCompat.getMainExecutor(service).execute {
+                                        kbWindow.clearT9Composing()
+                                    }
                                     service.lifecycleScope.launch {
                                         service.commitText(hint)
                                     }
@@ -242,8 +246,14 @@ class CommonKeyActionListener :
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
                     }
                 }
-                is ResetAction -> service.postFcitxJob {
-                    reset()
+                is ResetAction -> {
+                    // T9 重输: clear local 拼音栏 even if trackT9Key path was skipped.
+                    val kbWindow =
+                        windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow
+                    if (kbWindow.currentLayoutName == T9Keyboard.Name) {
+                        kbWindow.clearT9Composing()
+                    }
+                    service.postFcitxJob { reset() }
                 }
                 else -> {}
             }

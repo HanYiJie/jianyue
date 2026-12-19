@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -19,8 +20,6 @@ import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.FormattedText
 import org.fcitx.fcitx5.android.core.InputMethodEntry
-import org.fcitx.fcitx5.android.core.KeyStates
-import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcastReceiver
@@ -34,6 +33,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
+import org.fcitx.fcitx5.android.input.preedit.PreeditComponent
 import org.fcitx.fcitx5.android.input.wm.EssentialWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
@@ -63,6 +63,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val bar: KawaiiBarComponent by manager.must()
     private val returnKeyDrawable: ReturnKeyDrawableComponent by manager.must()
     private val preeditState: PreeditEmptyStateComponent by manager.must()
+    private val preedit: PreeditComponent by manager.must()
 
     /** Last known selection; fallback when InputConnection returns null text probes. */
     private var selectionStart: Int = 0
@@ -113,19 +114,48 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
      * 引擎软分词（`6 6`）不置此标志，选音仍可拼出 mo。
      */
     private var t9HardDelimited: Boolean = false
-    /** Last preedit that still contains unfinished T9 digits — used for accurate backspace span. */
-    private var t9LastDigitPreedit: String = ""
+    /**
+     * Already-confirmed pinyin syllables from 选音 (e.g. `ni'zhi`).
+     * Kept across picks so the next 选音 does not `reset()` them away.
+     */
+    private val t9ConfirmedLetters = StringBuilder()
+    /** Latest client/panel preedit strings — merged before digit-buffer sync. */
+    private var t9SyncClient: String = ""
+    private var t9SyncPanel: String = ""
+    /**
+     * User just deleted T9 digits locally. Ignore stale engine sync that is still a
+     * longer prefix extension (otherwise deleted `u` pops back when deleting `b`).
+     */
+    private var t9SuppressDigitSyncExtend = false
     /** Suppress preedit→buffer sync / double-pick while 选音 injects letters/digits into the engine. */
     @Volatile
     private var t9PickInFlight = false
+    /** After reinject, ignore brief empty-preedit clears (late reset events). */
+    private var t9IgnoreEmptyClearUntil = 0L
+    /** Digits / BS / reset typed while 选音 reinject is in flight. */
+    private val t9PendingActions = ArrayDeque<KeyAction>()
 
     private fun clearT9DigitState(clearHardDelimited: Boolean = false) {
         t9DigitBuffer.clear()
         t9TrailingDigits.clear()
         t9DigitRunCount = 0
-        t9LastDigitPreedit = ""
         if (clearHardDelimited) t9HardDelimited = false
     }
+
+    private fun clearT9ConfirmedLetters() {
+        t9ConfirmedLetters.clear()
+        service.t9ConfirmedPinyin = ""
+    }
+
+    private fun setT9ConfirmedLetters(value: String) {
+        t9ConfirmedLetters.clear()
+        t9ConfirmedLetters.append(value)
+        service.t9ConfirmedPinyin = value
+    }
+
+    /** Merge client letters + panel digits so sync sees `ni` + remaining together. */
+    private fun mergePreeditForSync(client: String, panel: String): String =
+        T9SyllableIndex.mergeClientPanelPreedit(client, panel)
 
     /** Digits used for 选音：软分词若切断了更长音节（66→6|6），拼回再匹配. */
     private fun t9DigitsForSyllableMatch(): String {
@@ -141,15 +171,6 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private fun t9DigitsFull(): String =
         t9DigitBuffer.toString() + t9TrailingDigits.toString()
 
-    /** Inclusive length from first to last digit in preedit (covers soft spaces/`'` between runs). */
-    private fun t9UnfinishedDigitSpanLength(preedit: String, fallbackDigits: String): Int {
-        val first = preedit.indexOfFirst { it in '2'..'9' }
-        val last = preedit.indexOfLast { it in '2'..'9' }
-        if (first >= 0 && last >= first) return last - first + 1
-        val runs = t9DigitRunCount.coerceAtLeast(1)
-        return fallbackDigits.length + (runs - 1).coerceAtLeast(0)
-    }
-
     private var t9Host: ConstraintLayout? = null
     private var textHost: View? = null
     private var numberHost: View? = null
@@ -160,8 +181,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val currentKeyboard: BaseKeyboard? get() = keyboards[currentKeyboardName]
 
     private val keyActionListener = KeyActionListener { it, source ->
-        if (currentKeyboardName == T9Keyboard.Name) {
-            trackT9Key(it)
+        if (currentKeyboardName == T9Keyboard.Name && trackT9Key(it)) {
+            return@KeyActionListener
         }
         when (it) {
             is KeyAction.LayoutSwitchAction -> switchLayout(it.act)
@@ -178,7 +199,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private fun toggleChineseEnglishBoard() {
         val prefs = AppPrefs.getInstance()
         val onEnglish = prefs.internal.englishBoard.getValue()
-        clearT9DigitState(clearHardDelimited = true)
+        if (currentKeyboardName == T9Keyboard.Name) {
+            clearT9Composing()
+        }
         if (onEnglish) {
             // 英 → 中：恢复仓九宫格或全键
             prefs.internal.englishBoard.setValue(false)
@@ -406,13 +429,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         textHost?.visibility = if (target == TextKeyboard.Name) View.VISIBLE else View.GONE
         numberHost?.visibility = if (target == NumberKeyboard.Name) View.VISIBLE else View.GONE
 
-        if (target != T9Keyboard.Name) {
-            clearT9DigitState(clearHardDelimited = true)
-            t9SyllableBar.clear()
-            // Drop leftover T9 composing so Number/全键 Return won't see digit preedit.
-            if (currentKeyboardName == T9Keyboard.Name) {
-                service.postFcitxJob { reset() }
-            }
+        // Leaving T9: wipe 拼音栏 + local state (digit-only clear left ghost preedit).
+        if (target != T9Keyboard.Name && currentKeyboardName == T9Keyboard.Name) {
+            clearT9Composing()
+            service.postFcitxJob { reset() }
         }
 
         currentKeyboardName = target
@@ -495,8 +515,16 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
-        if (empty && currentKeyboardName == T9Keyboard.Name) {
+        // reinject reset() briefly empties preedit — do not wipe 选音 confirmed
+        // or the underline disappears after one frame.
+        if (empty && currentKeyboardName == T9Keyboard.Name &&
+            !t9PickInFlight &&
+            SystemClock.uptimeMillis() >= t9IgnoreEmptyClearUntil
+        ) {
             clearT9DigitState(clearHardDelimited = true)
+            clearT9ConfirmedLetters()
+            t9SuppressDigitSyncExtend = false
+            service.t9HoldPreeditToLocalDigits = false
             refreshT9SyllableBar()
         }
         currentKeyboard?.onPreeditEmptyStateUpdate(empty)
@@ -534,34 +562,45 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
      * 选词后引擎 preedit 会缩短；本地数字缓冲必须跟着同步，否则「选了第一个后面的不管了」.
      */
     override fun onClientPreeditUpdate(data: FormattedText) {
-        syncT9DigitBufferFromPreedit(data.toString())
+        t9SyncClient = data.toString()
+        syncT9DigitBufferFromPreedit(mergePreeditForSync(t9SyncClient, t9SyncPanel))
     }
 
     override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {
-        val combined = buildString {
-            append(data.preedit.toString())
-            // client preedit may already be applied via onClientPreeditUpdate
-        }
-        if (combined.isNotEmpty()) {
-            syncT9DigitBufferFromPreedit(combined)
-        }
+        t9SyncPanel = data.preedit.toString()
+        syncT9DigitBufferFromPreedit(mergePreeditForSync(t9SyncClient, t9SyncPanel))
     }
 
-    private fun syncT9DigitBufferFromPreedit(preedit: String) {
+    private fun syncT9DigitBufferFromPreedit(syncedPreedit: String) {
         if (currentKeyboardName != T9Keyboard.Name) return
         if (t9PickInFlight) return
-        // Letter-only / empty preedit (e.g. after 选完 ni'ma)：清掉本地数字缓冲，
-        // 否则会残留 6 又冒出 m/n/o。
-        if (preedit.isEmpty() || preedit.none { it in '2'..'9' }) {
-            if (t9DigitBuffer.isNotEmpty() || t9TrailingDigits.isNotEmpty() || t9HardDelimited) {
+        if (syncedPreedit.isEmpty()) {
+            // Same settle window as onPreeditEmpty — late reset empties must not
+            // wipe 选音 confirmed (underline would vanish right after reinject).
+            if (SystemClock.uptimeMillis() < t9IgnoreEmptyClearUntil) return
+            if (t9DigitBuffer.isNotEmpty() || t9TrailingDigits.isNotEmpty() ||
+                t9HardDelimited || t9ConfirmedLetters.isNotEmpty()
+            ) {
                 clearT9DigitState(clearHardDelimited = true)
+                clearT9ConfirmedLetters()
+                t9SuppressDigitSyncExtend = false
+                service.t9HoldPreeditToLocalDigits = false
+                refreshT9SyllableBar()
+            }
+            return
+        }
+        // Letter-only: do NOT write t9ConfirmedLetters (only explicit 选音 may).
+        // Otherwise backspace without 选音 would auto-pop/reinject syllables.
+        if (syncedPreedit.none { it in '2'..'9' }) {
+            if (t9DigitsFull().isEmpty() && t9HardDelimited) {
+                t9HardDelimited = false
                 refreshT9SyllableBar()
             }
             return
         }
         // First digit run → 选音栏；后续 runs 进 trailing，选完音节后拼回 remaining。
         // 这样 `426 33 22` 先选 hao，选完还能选 de/ba；也不会把 `64'26` 粘成 niao。
-        val runs = Regex("[2-9]+").findAll(preedit).map { it.value }.toList()
+        val runs = Regex("[2-9]+").findAll(syncedPreedit).map { it.value }.toList()
         if (runs.isEmpty()) {
             if (t9DigitBuffer.isNotEmpty() || t9TrailingDigits.isNotEmpty() || t9HardDelimited) {
                 clearT9DigitState(clearHardDelimited = true)
@@ -575,14 +614,34 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val localFull = t9DigitsFull()
         // User typed ahead of a stale soft-split sync — keep the longer local buffer.
         if (localFull.length > syncedFull.length && localFull.startsWith(syncedFull)) {
-            t9LastDigitPreedit = preedit
             return
+        }
+        // User deleted from the end; engine sync still has the longer old digits
+        // (e.g. deleted `u` then stale sync restores it while deleting `b`).
+        if (syncedFull.length > localFull.length && syncedFull.startsWith(localFull)) {
+            if (localFull.isNotEmpty()) {
+                t9SuppressDigitSyncExtend = true
+                service.t9HoldPreeditToLocalDigits = true
+                // Re-pin 拼音栏: hold may have cleared on a prior equal sync, then
+                // a late longer event would paint deleted letters (u) back.
+                preedit.showT9PickOptimistic(T9SyllableIndex.toPinyinHint(localFull))
+                return
+            }
+            // Local already empty after delete-all; ignore stale longer sync and
+            // keep UI/composing cleared (don't resurrect mi'zhi / leftover o).
+            if (t9SuppressDigitSyncExtend) {
+                preedit.showT9PickOptimistic("")
+                return
+            }
+        }
+        if (syncedFull == localFull) {
+            t9SuppressDigitSyncExtend = false
+            service.t9HoldPreeditToLocalDigits = false
         }
         if (head == t9DigitBuffer.toString() &&
             tail == t9TrailingDigits.toString() &&
             runs.size == t9DigitRunCount
         ) {
-            t9LastDigitPreedit = preedit
             return
         }
         t9DigitBuffer.clear()
@@ -590,13 +649,25 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         t9TrailingDigits.clear()
         t9TrailingDigits.append(tail)
         t9DigitRunCount = runs.size
-        t9LastDigitPreedit = preedit
+        t9SuppressDigitSyncExtend = false
+        service.t9HoldPreeditToLocalDigits = false
         refreshT9SyllableBar()
     }
 
-    /** Clear local T9 state when opening Symbol/picker without leaving KeyboardWindow layout name. */
+    /** Clear local T9 state + 拼音栏/composing (重输、切符号等). */
     fun clearT9Composing() {
         clearT9DigitState(clearHardDelimited = true)
+        clearT9ConfirmedLetters()
+        t9PendingActions.clear()
+        t9SuppressDigitSyncExtend = false
+        t9IgnoreEmptyClearUntil = 0L
+        service.t9HoldPreeditToLocalDigits = false
+        t9SyncClient = ""
+        t9SyncPanel = ""
+        // Must clear PreeditUi explicitly — engine reset alone drops candidates
+        // but leaves the optimistic 拼音栏 painted.
+        preedit.showT9PickOptimistic("")
+        service.discardComposingText()
         t9SyllableBar.clear()
     }
 
@@ -631,12 +702,65 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         t9SyllableBar.update(T9SyllableIndex.matchActiveSegment(t9DigitsForSyllableMatch()))
     }
 
-    private fun trackT9Key(action: KeyAction) {
-        if (t9PickInFlight) return
+    /** Clear held T9 digit preedit/composing; optionally reset engine. */
+    private fun clearT9DigitComposingUi(resetEngine: Boolean) {
+        clearT9Composing()
+        if (resetEngine) {
+            service.postFcitxJob { reset() }
+        }
+    }
+
+    private fun enqueueT9PendingAction(action: KeyAction): Boolean {
+        when (action) {
+            is FcitxKeyAction -> {
+                val act = action.act
+                if (act.length == 1 && (act[0] in '2'..'9' || act == "1" || act == "'")) {
+                    t9PendingActions.addLast(action)
+                    return true
+                }
+            }
+            is SymAction -> {
+                if (action.sym.sym == FcitxKeyMapping.FcitxKey_BackSpace) {
+                    t9PendingActions.addLast(action)
+                    return true
+                }
+            }
+            is KeyAction.ResetAction -> {
+                t9PendingActions.clear()
+                t9PendingActions.addLast(action)
+                return true
+            }
+            else -> Unit
+        }
+        // Consume unrelated keys during reinject so they don't hit a half-reset engine.
+        return true
+    }
+
+    private fun flushT9PendingActions() {
+        if (t9PickInFlight || t9PendingActions.isEmpty()) return
+        val batch = ArrayList(t9PendingActions)
+        t9PendingActions.clear()
+        for (action in batch) {
+            if (trackT9Key(action)) continue
+            commonKeyActionListener.listener.onKeyAction(
+                action,
+                KeyActionListener.Source.Keyboard,
+            )
+        }
+    }
+
+    /**
+     * Track local T9 digit / 选音 state.
+     * @return true if the action is fully handled (do not forward to fcitx).
+     */
+    private fun trackT9Key(action: KeyAction): Boolean {
+        if (t9PickInFlight) return enqueueT9PendingAction(action)
         when (action) {
             is FcitxKeyAction -> {
                 val act = action.act
                 if (act.length == 1 && act[0] in '2'..'9') {
+                    t9SuppressDigitSyncExtend = false
+                    service.t9HoldPreeditToLocalDigits = false
                     // Fresh digit after empty 分词：允许软拼（否则 sticky hard 会让 66 出不了 mo）。
                     if (t9DigitsFull().isEmpty()) {
                         t9HardDelimited = false
@@ -650,6 +774,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     t9DigitRunCount = 1
                     refreshT9SyllableBar()
                 } else if (act == "1" || act == "'") {
+                    t9SuppressDigitSyncExtend = false
+                    service.t9HoldPreeditToLocalDigits = false
                     clearT9DigitState()
                     t9HardDelimited = true
                     refreshT9SyllableBar()
@@ -660,29 +786,155 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             is SymAction -> {
                 when (action.sym.sym) {
                     FcitxKeyMapping.FcitxKey_BackSpace -> {
+                        if (tryPopT9ConfirmedSyllable()) return true
                         when {
                             t9TrailingDigits.isNotEmpty() -> {
                                 t9TrailingDigits.deleteAt(t9TrailingDigits.lastIndex)
                                 if (t9TrailingDigits.isEmpty()) t9DigitRunCount = 1
+                                val left = t9DigitsFull()
+                                if (left.isEmpty()) {
+                                    clearT9DigitComposingUi(resetEngine = true)
+                                    return true
+                                }
+                                t9SuppressDigitSyncExtend = true
+                                service.t9HoldPreeditToLocalDigits = true
                                 refreshT9SyllableBar()
+                                // Keep 拼音栏 on local digits so stale engine sync can't flash deleted keys.
+                                preedit.showT9PickOptimistic(
+                                    T9SyllableIndex.toPinyinHint(left),
+                                )
                             }
                             t9DigitBuffer.isNotEmpty() -> {
                                 t9DigitBuffer.deleteAt(t9DigitBuffer.lastIndex)
                                 if (t9DigitBuffer.isEmpty()) {
                                     t9DigitRunCount = 0
                                     t9HardDelimited = false
+                                    clearT9DigitComposingUi(resetEngine = true)
+                                    return true
                                 }
+                                t9SuppressDigitSyncExtend = true
+                                service.t9HoldPreeditToLocalDigits = true
                                 refreshT9SyllableBar()
+                                preedit.showT9PickOptimistic(
+                                    T9SyllableIndex.toPinyinHint(t9DigitsFull()),
+                                )
+                            }
+                            else -> {
+                                // Ghost preedit/composing after local digits already empty.
+                                if (service.t9HoldPreeditToLocalDigits ||
+                                    t9SuppressDigitSyncExtend
+                                ) {
+                                    clearT9DigitComposingUi(resetEngine = true)
+                                    return true
+                                }
                             }
                         }
                     }
                 }
             }
             is KeyAction.ResetAction -> {
-                clearT9DigitState(clearHardDelimited = true)
-                refreshT9SyllableBar()
+                // Full clear including 拼音栏; return false so listener still engine-reset().
+                clearT9Composing()
             }
             else -> Unit
+        }
+        return false
+    }
+
+    private fun t9OptimisticPreedit(confirmed: String, remainingDigits: String): String {
+        if (confirmed.isEmpty() && remainingDigits.isEmpty()) return ""
+        if (remainingDigits.isEmpty()) return confirmed
+        val hint = T9SyllableIndex.toPinyinHint(remainingDigits)
+        return if (confirmed.isEmpty()) hint else "$confirmed'$hint"
+    }
+
+    /**
+     * 退格按音节回退：只要点过选音（confirmed 非空），每次退格撤销一个音节。
+     * 例：选完 ni'zhi'dao'bu 后，退格×4 → 回到未选音的整串数字；第 5 下再删末位 u。
+     * 从未选音时 confirmed 为空，退格只删数字，不会走这里。
+     */
+    private fun tryPopT9ConfirmedSyllable(): Boolean {
+        if (t9ConfirmedLetters.isEmpty()) return false
+        // Drop any invalid confirmed blob before popping.
+        val cleaned = T9SyllableIndex.takeValidConfirmedPrefix(t9ConfirmedLetters.toString())
+        if (cleaned != t9ConfirmedLetters.toString()) {
+            setT9ConfirmedLetters(cleaned)
+        }
+        if (cleaned.isEmpty()) return false
+        val parts = cleaned.split('\'').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return false
+        val popped = parts.last()
+        if (!T9SyllableIndex.isSelectableSyllable(popped)) {
+            clearT9ConfirmedLetters()
+            return false
+        }
+        val kept = parts.dropLast(1).joinToString("'")
+        val poppedEnc = T9SyllableIndex.encode(popped)
+        if (poppedEnc.isEmpty()) return false
+        val digits = t9DigitsFull()
+        // Avoid doubling when buffer already starts with the popped syllable's digits.
+        val newDigits = if (digits.startsWith(poppedEnc)) digits else poppedEnc + digits
+        reinjectT9Composing(kept, newDigits)
+        return true
+    }
+
+    /**
+     * Reset engine and reinject confirmed letters + remaining T9 digits.
+     * Full reset is intentional: engine still holds digit codes for the replaced
+     * syllable; partial BS/letter inject races soft-split state. Cost is O(len).
+     */
+    private fun reinjectT9Composing(
+        confirmed: String,
+        remainingDigits: String,
+    ) {
+        val optimistic = t9OptimisticPreedit(confirmed, remainingDigits)
+        t9PickInFlight = true
+        t9SyllableBar.interactionsEnabled = false
+        // New reinject supersedes keys queued for a previous inject.
+        t9PendingActions.clear()
+        // Confirmed must be published before any preedit paint/refresh.
+        clearT9DigitState(clearHardDelimited = true)
+        setT9ConfirmedLetters(confirmed)
+        service.beginT9SyllablePickComposingHold(optimistic, confirmed)
+        preedit.showT9PickOptimistic(optimistic, confirmed)
+        if (remainingDigits.isNotEmpty()) {
+            t9DigitBuffer.append(remainingDigits)
+            t9DigitRunCount = 1
+        }
+        refreshT9SyllableBar()
+        service.postFcitxJob {
+            try {
+                reset()
+                for (c in confirmed) {
+                    sendKey(c)
+                }
+                if (remainingDigits.isNotEmpty()) {
+                    if (confirmed.isNotEmpty()) sendKey('\'')
+                    for (d in remainingDigits) {
+                        sendKey(d)
+                    }
+                }
+            } finally {
+                ContextCompat.getMainExecutor(service).execute {
+                    clearT9DigitState(clearHardDelimited = true)
+                    setT9ConfirmedLetters(confirmed)
+                    if (remainingDigits.isNotEmpty()) {
+                        t9DigitBuffer.append(remainingDigits)
+                        t9DigitRunCount = 1
+                    }
+                    // Re-paint with confirmed still set so underline stays after hold ends.
+                    // (reset empty + late engine events may have cleared the bar.)
+                    preedit.showT9PickOptimistic(optimistic, confirmed)
+                    t9IgnoreEmptyClearUntil = SystemClock.uptimeMillis() + 200L
+                    t9PickInFlight = false
+                    service.endT9SyllablePickComposingHold()
+                    refreshT9SyllableBar()
+                    t9SyllableBar.postDelayed({
+                        t9SyllableBar.interactionsEnabled = true
+                    }, 80L)
+                    flushT9PendingActions()
+                }
+            }
         }
     }
 
@@ -699,7 +951,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
      * after an apostrophe so they start the next syllable.
      */
     private fun onT9SyllablePicked(syl: String) {
-        if (t9PickInFlight) return
+        if (t9PickInFlight || !t9SyllableBar.interactionsEnabled) return
+        if (!T9SyllableIndex.isSelectableSyllable(syl)) return
         val full = t9DigitsFull()
         if (full.isEmpty()) return
         val enc = T9SyllableIndex.encode(syl)
@@ -709,50 +962,20 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         if (!matchDigits.startsWith(enc) && enc != matchDigits && !enc.startsWith(matchDigits)) {
             return
         }
-        if (!full.startsWith(enc) && enc != full) {
-            // Picked a longer completion than typed (enc.startsWith(matchDigits)); treat as exact window.
-            if (!(enc.startsWith(matchDigits) && matchDigits.isNotEmpty())) return
-        }
-        val remaining = when {
-            full.startsWith(enc) && enc.length < full.length -> full.substring(enc.length)
-            enc.startsWith(matchDigits) || enc == full || enc == matchDigits ->
-                if (full.startsWith(enc)) full.substring(enc.length) else full.substring(matchDigits.length)
+        // Always consume as many leading digits as the picked syllable encodes when
+        // present in `full`. Only fall back to typed-prefix length for incomplete
+        // keys (typed `6`, pick `ni`→`64`). Never consume just 1 digit of `64`.
+        val consumed = when {
+            full.startsWith(enc) -> enc.length
+            matchDigits.isNotEmpty() &&
+                enc.startsWith(matchDigits) &&
+                full.startsWith(matchDigits) -> matchDigits.length
             else -> return
         }
-        // Prefer last engine preedit span so soft spaces between runs are deleted too.
-        val removeCount = t9UnfinishedDigitSpanLength(t9LastDigitPreedit, full)
-        t9PickInFlight = true
-        clearT9DigitState(clearHardDelimited = true)
-        if (remaining.isNotEmpty()) {
-            t9DigitBuffer.append(remaining)
-            t9DigitRunCount = 1
-        }
-        refreshT9SyllableBar()
-        service.postFcitxJob {
-            try {
-                repeat(removeCount) {
-                    sendKey(KeySym(FcitxKeyMapping.FcitxKey_BackSpace), KeyStates.Virtual)
-                }
-                for (c in syl) {
-                    sendKey(c)
-                }
-                if (remaining.isNotEmpty()) {
-                    sendKey('\'')
-                    for (d in remaining) {
-                        sendKey(d)
-                    }
-                }
-            } finally {
-                ContextCompat.getMainExecutor(service).execute {
-                    clearT9DigitState(clearHardDelimited = true)
-                    if (remaining.isNotEmpty()) {
-                        t9DigitBuffer.append(remaining)
-                        t9DigitRunCount = 1
-                    }
-                    t9PickInFlight = false
-                    refreshT9SyllableBar()
-                }
-            }
-        }
+        if (consumed <= 0 || consumed > full.length) return
+        val remaining = full.substring(consumed)
+        val priorConfirmed = T9SyllableIndex.takeValidConfirmedPrefix(t9ConfirmedLetters.toString())
+        val newConfirmed = if (priorConfirmed.isEmpty()) syl else "$priorConfirmed'$syl"
+        reinjectT9Composing(newConfirmed, remaining)
     }
 }

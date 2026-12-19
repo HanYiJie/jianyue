@@ -69,10 +69,19 @@ open class PreeditUi(
         view.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    fun update(inputPanel: FcitxEvent.InputPanelEvent.Data) {
+    fun update(
+        inputPanel: FcitxEvent.InputPanelEvent.Data,
+        clientPreedit: FormattedText = FormattedText.Empty,
+        confirmedPinyin: String = "",
+    ) {
         val activeBkg = theme.genericActiveBackgroundColor
-        // T9: show pinyin hint instead of raw digit codes (e.g. 9464 → xing).
-        val preedit = rewriteT9Preedit(inputPanel.preedit)
+        // Merge client letters (选音确认的 ni) with panel digits; otherwise 选 ni 后只剩 zhidaoma.
+        // Underline ONLY local 选音 confirmed — never engine client (would underline unselected).
+        val merged = mergePreedit(clientPreedit, inputPanel.preedit)
+        val preedit = T9SyllableIndex.toStyledPinyinPreedit(
+            merged.toString(),
+            confirmedPinyin,
+        )
         val upString: SpannedString
         val upCursor: Int
         if (inputPanel.auxUp.isEmpty()) {
@@ -109,12 +118,16 @@ open class PreeditUi(
         updateTextView(downView, downString, hasDown)
     }
 
-    private fun rewriteT9Preedit(preedit: FormattedText): FormattedText {
-        val raw = preedit.toString()
-        if (raw.isEmpty() || raw.none { it in '2'..'9' }) return preedit
-        val hint = T9SyllableIndex.toPinyinHint(raw)
-        if (hint == raw) return preedit
-        // Keep cursor at end after rewrite (digit→letter length changes).
-        return FormattedText(arrayOf(hint), intArrayOf(0), hint.length)
+    /**
+     * After T9 选音, confirmed letters often live in client preedit while unfinished
+     * digits stay in panel preedit. Show both so `ni` + remaining → `ni'zhi'dao'ma`.
+     * Same preference as KeyboardWindow digit sync (shared helper).
+     */
+    private fun mergePreedit(client: FormattedText, panel: FormattedText): FormattedText {
+        val joined = T9SyllableIndex.mergeClientPanelPreedit(client.toString(), panel.toString())
+        if (joined.isEmpty()) return FormattedText.Empty
+        if (joined == client.toString()) return client
+        if (joined == panel.toString()) return panel
+        return FormattedText(arrayOf(joined), intArrayOf(0), joined.length)
     }
 }

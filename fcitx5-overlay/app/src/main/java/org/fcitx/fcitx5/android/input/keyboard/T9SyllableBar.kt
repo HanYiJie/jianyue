@@ -22,6 +22,7 @@ import splitties.dimensions.dp
 /**
  * Left column: idle punctuation / T9 选音.
  * Each row uses a fixed slot height of viewport/4 — never stretch when fewer than 4 items.
+ * Rows are recycled across updates (no removeAllViews on every key).
  */
 @SuppressLint("ViewConstructor")
 class T9SyllableBar(
@@ -47,9 +48,11 @@ class T9SyllableBar(
     private var showingSyllables = false
     private var pendingItems: List<String> = IdleSymbols
     private var pendingClick: (String) -> Unit = onSymbol
+    /** When false, taps are ignored (选音 inject in flight / short debounce). */
+    var interactionsEnabled: Boolean = true
 
     private val barRadius: Float =
-        dp(ThemeManager.prefs.keyRadius.getValue().toFloat()).toFloat()
+        dp(ThemeManager.prefs.keyRadius.getValue()).toFloat()
 
     init {
         // Do not stretch short lists to fill the viewport.
@@ -91,35 +94,55 @@ class T9SyllableBar(
     }
 
     private fun bindItems(items: List<String>, onClick: (String) -> Unit) {
+        // Skip no-op rebuilds (same list + same mode) — hot path on every digit.
+        if (items == pendingItems && onClick === pendingClick && list.childCount == items.size) {
+            return
+        }
         pendingItems = items
         pendingClick = onClick
-        list.removeAllViews()
         val textSize = if (showingSyllables) 15f else 17f
-        // Always fixed 1/4 viewport height per row — 3 项也不拉高铺满.
         list.layoutParams = LayoutParams(
             LayoutParams.MATCH_PARENT,
             LayoutParams.WRAP_CONTENT,
         )
         val slot = slotHeight()
-        for (item in items) {
-            val tv = TextView(context).apply {
-                text = item
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
-                typeface = Typeface.DEFAULT
-                setTextColor(theme.keyTextColor)
-                setBackgroundColor(Color.TRANSPARENT)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { onClick(item) }
+        // Recycle existing TextViews; only create/remove the delta.
+        while (list.childCount > items.size) {
+            list.removeViewAt(list.childCount - 1)
+        }
+        for (i in items.indices) {
+            val item = items[i]
+            val tv = if (i < list.childCount) {
+                list.getChildAt(i) as TextView
+            } else {
+                TextView(context).also { created ->
+                    created.gravity = Gravity.CENTER
+                    created.typeface = Typeface.DEFAULT
+                    created.setTextColor(theme.keyTextColor)
+                    created.setBackgroundColor(Color.TRANSPARENT)
+                    created.isClickable = true
+                    created.isFocusable = true
+                    list.addView(
+                        created,
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            slot,
+                        ),
+                    )
+                }
             }
-            list.addView(
-                tv,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    slot,
-                ),
-            )
+            if (tv.text?.toString() != item) {
+                tv.text = item
+            }
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
+            val lp = tv.layoutParams as LinearLayout.LayoutParams
+            if (lp.height != slot) {
+                lp.height = slot
+                tv.layoutParams = lp
+            }
+            tv.setOnClickListener {
+                if (interactionsEnabled) onClick(item)
+            }
         }
         post { scrollTo(0, 0) }
     }
