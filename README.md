@@ -2,12 +2,18 @@
 
 离线中文输入法。默认用 **九键（仓·九宫格）**，界面是 Soft Glass 风格。不用联网也能打字。
 
+## 使用声明
+
+键月是**开源产品**，仅供个人学习与非商业使用，**禁止商用**（含售卖、捆绑收费、广告变现、作为商业服务对外提供等）。
+
+本项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 等开源组件；第三方代码仍遵循各自开源许可证。键月品牌与本仓库新增内容按上述声明使用。
+
 ## 怎么安装
 
-需要装 **两个** 安装包（缺一个可能选不出九宫格、或打不出词）：
+安装包在 [GitHub Releases](https://github.com/HanYiJie/jianyue/releases/latest) 下载。需要装 **两个** 包（缺一个可能选不出九宫格、或打不出词）：
 
-1. [主程序](release/jianyue-app-arm64-debug.apk)
-2. [中州韵插件](release/jianyue-rime-plugin-arm64-debug.apk)
+1. 主程序（`jianyue-app-arm64-debug.apk`）
+2. 中州韵插件（`jianyue-rime-plugin-arm64-debug.apk`）
 
 建议顺序：先装插件，再装主程序。
 

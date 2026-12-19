@@ -29,6 +29,13 @@ class AboutFragment : PaddingPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
+            addPreference(R.string.jianyue_usage_notice, R.string.jianyue_usage_notice_summary) {
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.jianyue_usage_notice)
+                    .setMessage(R.string.jianyue_usage_notice_body)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
             addPreference(R.string.privacy_policy) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.privacyPolicyUrl)))
             }

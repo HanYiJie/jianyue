@@ -3,6 +3,10 @@
     <string name="jianyue_category_engine">引擎 · Fcitx</string>
     <string name="jianyue_category_android">外观与输入 · Android</string>
 
+    <string name="jianyue_usage_notice">使用声明</string>
+    <string name="jianyue_usage_notice_summary">开源产品 · 禁止商用</string>
+    <string name="jianyue_usage_notice_body">键月是开源产品，仅供个人学习与非商业使用。\n\n禁止商用（包括售卖、捆绑收费、广告变现、作为商业服务对外提供等）。\n\n第三方开源组件仍遵循各自许可证。</string>
+
     <string name="jianyue_check_update">检查更新</string>
     <string name="jianyue_check_update_summary">从 GitHub Releases 获取</string>
     <string name="jianyue_checking_update">正在检查更新…</string>

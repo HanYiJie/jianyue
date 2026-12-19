@@ -3,6 +3,10 @@
     <string name="jianyue_category_engine">Engine · Fcitx</string>
     <string name="jianyue_category_android">Look &amp; Input · Android</string>
 
+    <string name="jianyue_usage_notice">Usage notice</string>
+    <string name="jianyue_usage_notice_summary">Open source · non-commercial only</string>
+    <string name="jianyue_usage_notice_body">JianYue is an open-source product for personal learning and non-commercial use only.\n\nCommercial use is prohibited (including selling, paid bundling, ad monetization, or offering it as a commercial service).\n\nThird-party open-source components keep their own licenses.</string>
+
     <string name="jianyue_check_update">Check for updates</string>
     <string name="jianyue_check_update_summary">From GitHub Releases</string>
     <string name="jianyue_checking_update">Checking for updates…</string>

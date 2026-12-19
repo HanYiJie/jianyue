@@ -1,8 +1,12 @@
 # 更新记录
 
-面向使用者的说明。安装包在 `release/` 文件夹里。
+面向使用者的说明。安装包请到 [GitHub Releases](https://github.com/HanYiJie/jianyue/releases) 下载。
 
 ## 2026-12-19
+
+- 补充使用声明：开源产品，禁止商用
+- 主程序去掉五笔/郑码等码表，体积更小；安装包改由 Releases 分发
+- 关于页可从 GitHub Releases 检查更新并安装
 
 九键更好用、也更干净：
 

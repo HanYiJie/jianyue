@@ -3,6 +3,10 @@
     <string name="jianyue_category_engine">引擎 · Fcitx</string>
     <string name="jianyue_category_android">外觀與輸入 · Android</string>
 
+    <string name="jianyue_usage_notice">使用聲明</string>
+    <string name="jianyue_usage_notice_summary">開源產品 · 禁止商用</string>
+    <string name="jianyue_usage_notice_body">鍵月是開源產品，僅供個人學習與非商業使用。\n\n禁止商用（包括販售、綁定收費、廣告變現、作為商業服務對外提供等）。\n\n第三方開源元件仍遵循各自授權條款。</string>
+
     <string name="jianyue_check_update">檢查更新</string>
     <string name="jianyue_check_update_summary">從 GitHub Releases 取得</string>
     <string name="jianyue_checking_update">正在檢查更新…</string>
